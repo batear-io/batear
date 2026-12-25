@@ -13,7 +13,9 @@ CC-BY-NC and Sampling+ clips are only used for testing. Synthetic steady tones
 Cross-validation holds out whole recording sources (site, microphone, drone)
 together with whole ESC-50 sound classes, so scores are for unseen conditions.
 Results are pooled over several random splits of the classes.
-features() must stay in step with main/harmonic_detector.c.
+features() must stay in step with main/harmonic_detector.c, except that the
+firmware also learns and subtracts unmoving tones over minutes; that has little
+effect on 10 s clips and is not modelled here (test/host/replay_dataset.py runs it).
 """
 import argparse
 import collections

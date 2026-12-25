@@ -54,6 +54,16 @@ static int feed_recording(HarmonicDetector *d, const char *path) {
     }
     return alarms;
 }
+static int hum(HarmonicDetector *d, float power, int frames) {
+    static const float lines[] = {207, 277, 348, 406, 453, 492, 527, 566, 633, 766, 812, 859, 898, 1031};
+    int alarms = 0;
+    for (int i = 0; i < frames; i++) {
+        noise(0);
+        for (unsigned h = 0; h < sizeof lines / sizeof lines[0]; h++) tone(lines[h], power);
+        alarms += harmonic_detector_process(d, psd, false) == HD_ALARM;
+    }
+    return alarms;
+}
 int main(void) {
     HarmonicDetector d = {0};
     CHECK(feed(&d, 0, 0, 0, 0, 0) == 0, "white noise does not alarm");
@@ -76,6 +86,15 @@ int main(void) {
     CHECK(d.f0_hz >= 150.f && d.f0_hz <= 900.f, "f0 is reported");
     CHECK(harmonic_detector_confidence(&d) > 0.5f && harmonic_detector_confidence(&d) <= 1.f, "confidence in range");
     CHECK(feed(&d, 0, 0, 0, 0, 0) == 0 && !d.alarm, "alarm clears in background noise");
+
+    /* Machine hum, like the lines a Heltec V3 with an ICS-43434 picked up in a room without drones. */
+    d = (HarmonicDetector){0};
+    hum(&d, 8, 2400);
+    CHECK(!d.alarm, "weak constant hum is learned within 5 minutes");
+    CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 1, "drone still alarms after learning hum");
+
+    d = (HarmonicDetector){0};
+    CHECK(hum(&d, 200, 4700) == 1 && !d.alarm, "alarm from strong constant hum clears within 10 minutes");
 
     d = (HarmonicDetector){0};
     int alarms = 0;

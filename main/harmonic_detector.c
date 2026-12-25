@@ -28,6 +28,13 @@
 #define SCORE_LIMIT     6.f
 #define SCORE_ALPHA     0.16f
 
+/* Tones that never move (fans, transformers, electrical interference) are
+ * learned per bin and subtracted. Slower during an alarm, so that a drone in
+ * flight is not learned, but a machine that raised a false alarm is in time. */
+#define FRAME_S         ((float)HD_FFT_SIZE / (float)HD_SAMPLE_RATE_HZ)
+#define LEARN_RATE          (FRAME_S / 120.f)
+#define LEARN_RATE_ALARM    (FRAME_S / 900.f)
+
 /* Harmonic comb search, used to report f0. */
 #define N_HARM          8
 #define F0_MIN_HZ       150.f
@@ -37,6 +44,7 @@ static float s_db[HD_PSD_BINS];
 static float s_level[HD_PSD_BINS];
 static float s_wide[3][HD_PSD_BINS];    /* level spread by +-1 bin, last 3 frames */
 static int   s_cur;
+static float s_steady[HD_PSD_BINS];     /* learned level of unmoving tones */
 
 static void whiten(const float *psd)
 {
@@ -55,6 +63,15 @@ static void whiten(const float *psd)
         }
         const float v = s_db[k] - sum / (float)(hi - lo);
         s_level[k] = fminf(fmaxf(v, LEVEL_MIN_DB), LEVEL_MAX_DB);
+    }
+}
+
+static void subtract_steady(float rate)
+{
+    for (int k = 0; k < HD_PSD_BINS; k++) {
+        const float v = s_level[k];
+        s_level[k] = v - fmaxf(s_steady[k], 0.f);
+        s_steady[k] += rate * (v - s_steady[k]);
     }
 }
 
@@ -138,6 +155,7 @@ HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *p
 {
     if (d->frames == 0) {
         memset(s_wide, 0, sizeof(s_wide));
+        memset(s_steady, 0, sizeof(s_steady));
         d->score = -SCORE_LIMIT;
     }
 
@@ -145,6 +163,7 @@ HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *p
         memset(s_level, 0, sizeof(s_level));
     } else {
         whiten(psd);
+        subtract_steady(d->alarm ? LEARN_RATE_ALARM : LEARN_RATE);
     }
     const float *prev1 = s_wide[(s_cur + 2) % 3];
     const float *prev2 = s_wide[(s_cur + 1) % 3];

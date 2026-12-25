@@ -12,6 +12,10 @@ Multi-rotor drones produce a characteristic acoustic signature: a **fundamental 
 
 The spectrum is converted to dB and the local average (~400 Hz wide) is subtracted. Wind rumble and other broadband noise drop out; narrow tones remain.
 
+### Steady Background
+
+Tones that never change (fans, transformers, electrical interference) are learned over about two minutes and subtracted. Drone tones drift, so most of their energy stays. Learning slows down during an alarm so that a drone in flight is not learned away. A loud machine that starts nearby can still raise an alarm, which clears by itself within about 10 minutes. A faint, very steady drone can be learned too.
+
 ### Persistent Tones
 
 Only tones that stay within one FFT bin for three frames in a row are kept. The strongest one in each of 16 frequency bands (100 Hz – 7.2 kHz) is averaged over ~3 s. Rotors hold their tones; voices, animals and knocks mostly don't.
