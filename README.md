@@ -6,7 +6,6 @@
 
 <p align="center">
   <a href="https://opencollective.com/batear"><img src="https://img.shields.io/opencollective/all/batear?label=Sponsors&color=blue" alt="Sponsors"></a>
-  <a href="https://opencollective.com/batear"><img src="https://img.shields.io/badge/501(c)(3)-Tax%20Deductible-brightgreen" alt="Tax Deductible"></a>
   <a href="https://hackaday.com/2026/03/23/acoustic-drone-detection-on-the-cheap-with-esp32/"><img src="https://img.shields.io/badge/Featured%20on-Hackaday-black?logo=hackaday" alt="Featured on Hackaday"></a>
   <a href="https://github.com/batear-io/batear/stargazers"><img src="https://img.shields.io/github/stars/batear-io/batear?style=flat-square" alt="Stars"></a>
 </p>
@@ -47,12 +46,11 @@ Give your node a proper home. This community-designed enclosure for the **Heltec
 
 ---
 
-## 🛡️ Support the Mission (501(c)(3) Tax Deductible)
+## 🛡️ Support the Mission
 
-Batear is officially fiscally hosted by the **Open Source Collective (OSC)**. Your contribution directly supports the deployment of civil defense technology where it is needed most.
+Batear is officially fiscally hosted by the **Open Source Collective (OSC)**, a 501(c)(6) nonprofit. Contributions are not deductible as charitable contributions for U.S. federal income tax. Your contribution directly supports the deployment of civil defense technology where it is needed most.
 
 * 🔬 **Hardware R&D**: Funding allows us to procure high-precision sensors (ICS-43434) and PoE-capable hardware for professional-grade reliability.
-* 🏢 **Corporate Matching**: Since we are a **501(c)(3)** non-profit project, check if your employer matches your donation!
 * 💎 **100% Transparent**: View every single receipt and transaction on our [Public Ledger](https://opencollective.com/batear#category-BUDGET).
 
 [**💖 Become a Sponsor on Open Collective**](https://opencollective.com/batear)
