@@ -14,7 +14,7 @@ The spectrum is converted to dB and the local average (~400 Hz wide) is subtract
 
 ### Steady Background
 
-Tones that never change (fans, transformers, electrical interference) are learned over about two minutes and subtracted. Drone tones drift, so most of their energy stays. Learning slows down during an alarm so that a drone in flight is not learned away. A loud machine that starts nearby can still raise an alarm, which clears by itself within about 10 minutes. A faint, very steady drone can be learned too.
+Tones that never change (fans, transformers, electrical interference) are learned and subtracted. For the first 30 s after power-on the detector only learns and never alarms; after that it adapts over about a minute. Drone tones drift, so most of their energy stays. Learning slows down during an alarm so that a drone in flight is not learned away. A loud machine that starts nearby can still raise an alarm, which clears by itself within about 5 minutes. A drone that is already hovering at power-on, or a faint and very steady one, can be learned too.
 
 ### Persistent Tones
 

@@ -64,24 +64,30 @@ static int hum(HarmonicDetector *d, float power, int frames) {
     }
     return alarms;
 }
-int main(void) {
+/* A detector past its start-up learning period, which heard only noise. */
+static HarmonicDetector ready(void) {
     HarmonicDetector d = {0};
+    for (int i = 0; i < HD_WARMUP_FRAMES; i++) { noise(0); harmonic_detector_process(&d, psd, false); }
+    return d;
+}
+int main(void) {
+    HarmonicDetector d = ready();
     CHECK(feed(&d, 0, 0, 0, 0, 0) == 0, "white noise does not alarm");
     CHECK(feed(&d, 0, 0, 0, 1e5f, 0) == 0, "wind rumble does not alarm");
 
     /* Known weak spot: some steady pure tones do alarm. Keep it from growing. */
     int tones = 0, hits = 0;
     for (float hz = 130.f; hz < 6000.f; hz *= 1.1f, tones++) {
-        d = (HarmonicDetector){0};
+        d = ready();
         hits += feed(&d, hz, 1, 1e4f, 0, 0) > 0;
     }
     printf("steady tones that alarm: %d of %d\n", hits, tones);
     CHECK(hits * 4 <= tones, "at most a quarter of strong steady tones alarm");
 
-    d = (HarmonicDetector){0};
+    d = ready();
     CHECK(feed(&d, 220, 8, 200, 0, 0.12f) == 0, "jumping pitch does not alarm");
 
-    d = (HarmonicDetector){0};
+    d = ready();
     CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 1 && d.alarm, "recorded drone alarms once and holds");
     CHECK(d.f0_hz >= 150.f && d.f0_hz <= 900.f, "f0 is reported");
     CHECK(harmonic_detector_confidence(&d) > 0.5f && harmonic_detector_confidence(&d) <= 1.f, "confidence in range");
@@ -89,14 +95,22 @@ int main(void) {
 
     /* Machine hum, like the lines a Heltec V3 with an ICS-43434 picked up in a room without drones. */
     d = (HarmonicDetector){0};
-    hum(&d, 8, 2400);
-    CHECK(!d.alarm, "weak constant hum is learned within 5 minutes");
+    int raised = 0;
+    for (float p = 6; p < 2000; p *= 3) {
+        d = (HarmonicDetector){0};
+        raised += hum(&d, p, 1200);
+    }
+    CHECK(raised == 0, "hum present at power-on never alarms");
     CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 1, "drone still alarms after learning hum");
 
-    d = (HarmonicDetector){0};
-    CHECK(hum(&d, 200, 4700) == 1 && !d.alarm, "alarm from strong constant hum clears within 10 minutes");
+    d = ready();
+    hum(&d, 200, 2000);
+    CHECK(!d.alarm, "hum that starts later clears within 5 minutes");
 
     d = (HarmonicDetector){0};
+    CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 0, "no alarm during the learning period");
+
+    d = ready();
     int alarms = 0;
     for (int i = 0; i < 80; i++) alarms += harmonic_detector_process(&d, psd, true) == HD_ALARM;
     CHECK(alarms == 0 && d.f0_hz == 0.f, "silence does not alarm");
