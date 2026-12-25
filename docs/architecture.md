@@ -97,7 +97,8 @@ batear/
 │   ├── lora_provision.c/.h     # network key / device ID / radio params + boot counter
 │   ├── EspIdfHal.cpp/.h        # RadioLib HAL for ESP-IDF
 │   ├── config_console.c/.h     # serial console (show/set/reboot)
-│   ├── audio_processor.c/.h    # [node/wired] ESP-DSP FFT + PSD + harmonic analysis
+│   ├── audio_processor.c/.h    # [node/wired] ESP-DSP FFT + PSD
+│   ├── harmonic_detector.c/.h  # [node/wired] harmonic comb score + alarm hysteresis (host-testable)
 │   ├── audio_task.c/.h         # [node/wired] I2S mic + detection state machine + mic probe
 │   ├── battery.c/.h            # [node]  VBAT ADC + divider gating
 │   ├── node_caps.c/.h          # [node]  runtime capabilities (mic / rx / bridge / relay)

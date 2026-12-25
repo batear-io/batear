@@ -460,6 +460,6 @@ These are off by default and only useful for bring-up / tuning. Enable via `idf.
 
 | Symbol | What it does |
 |:---|:---|
-| `BATEAR_AUDIO_PERF_LOG` | Every ~10 s, log min/avg/max microseconds for FFT-PSD and harmonic analysis. Use to confirm DSP fits in the 100 ms hop budget. |
-| `BATEAR_AUDIO_DEBUG_LOG` | Every ~1 s, log per-frame `rms`, `harm_ok`, `conf_ema`, `f0`, `h2`, `h3`, `snr`, `alarm` flag. Use to diagnose why the state machine isn't entering ALARM with a known sound source. |
+| `BATEAR_AUDIO_PERF_LOG` | Every ~10 s, log min/avg/max microseconds for FFT-PSD and harmonic scoring. Use to confirm DSP fits in the 128 ms frame budget. |
+| `BATEAR_AUDIO_DEBUG_LOG` | Every ~1 s, log per-frame `rms`, `f0`, `score`, `score_ema`, `alarm` flag. Use to diagnose why the state machine isn't entering ALARM with a known sound source. |
 | `BATEAR_I2S_MIC_SLOT_RIGHT` | Take the RIGHT I2S slot instead of LEFT. Set this if your ICS-43434's `L/R` pin is tied to 3.3 V instead of GND. |

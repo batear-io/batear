@@ -1,10 +1,14 @@
 /*
  * audio_task.c — I2S + ESP-DSP FFT harmonic drone detector (Core 1)
+ *
+ * Frames are read back to back (128 ms each). The blocking I2S read paces the
+ * loop: adding a delay would overflow the ~96 ms DMA buffer and drop audio.
  */
 
 #include "audio_task.h"
 #include "audio_processor.h"
 #include "drone_detector.h"
+#include "harmonic_detector.h"
 #include "pin_config.h"
 
 #include <inttypes.h>
@@ -31,18 +35,11 @@ static const char *TAG = "audio";
 
 #define SAMPLE_RATE_HZ      AUDIO_PROC_SAMPLE_RATE_HZ
 #define FRAME_SAMPLES       AUDIO_PROC_FFT_SIZE
-#define HOP_MS              100
-
-/* Fundamental search band (Hz); 3×f0 must stay below Nyquist (8 kHz). */
-#define HARM_F0_MIN_HZ      180.f
-#define HARM_F0_MAX_HZ      2400.f
-
-#define EMA_ALPHA           0.25f
-#define CONF_ON             0.30f
-#define CONF_OFF            0.18f
-#define SUSTAIN_FRAMES_ON   2
-#define SUSTAIN_FRAMES_OFF  8
+#define RETRY_MS            100
 #define RMS_MIN             0.0004f
+
+/* f0_bin in events keeps its original 15.625 Hz unit, independent of FFT size. */
+#define EVENT_F0_BIN_HZ     15.625f
 
 static float __attribute__((aligned(16))) s_fft_work[2 * FRAME_SAMPLES];
 static int32_t __attribute__((aligned(16))) s_raw[FRAME_SAMPLES];
@@ -57,7 +54,7 @@ static int16_t __attribute__((aligned(16))) s_pcm16[FRAME_SAMPLES];
 #endif
 
 static i2s_chan_handle_t s_rx = NULL;
-static float             s_conf_ema = 0.f;
+static HarmonicDetector  s_detector;
 
 static esp_err_t i2s_microphone_init(void)
 {
@@ -216,12 +213,12 @@ static bool read_pcm_frame_i32(int32_t *out, int n)
     return true;
 }
 
-static void push_event(DroneEventType type, float ratio, int active, float rms)
+static void push_event(DroneEventType type, float confidence, float f0_hz, float rms)
 {
     DroneEvent_t ev = {
         .type         = type,
-        .peak_ratio   = ratio,
-        .f0_bin       = active,
+        .peak_ratio   = confidence,
+        .f0_bin       = (int)lroundf(f0_hz / EVENT_F0_BIN_HZ),
         .rms          = rms,
         .timestamp_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS),
     };
@@ -253,9 +250,6 @@ void AudioTask(void *pvParameters)
     ESP_LOGI(TAG, "I2S OK — port0 STEREO→mono BCLK=%d WS=%d DIN=%d",
              PIN_I2S_BCLK, PIN_I2S_WS, PIN_I2S_DIN);
 
-    int  sustain_on      = 0;
-    int  sustain_off     = 0;
-    bool alarm           = false;
     int  detection_count = 0;
     bool mic_diag_logged = false;
     int  frames_total    = 0;
@@ -275,7 +269,9 @@ void AudioTask(void *pvParameters)
         for (int i = 0; i < FRAME_SAMPLES; i++) {
             s_pcm16[i] = (int16_t)(s_raw[i] >> 16);
         }
-        tf_recorder_push_pcm(s_pcm16, FRAME_SAMPLES);
+        /* Two halves: keeps ring items small so the no-split ring packs well. */
+        tf_recorder_push_pcm(s_pcm16, FRAME_SAMPLES / 2);
+        tf_recorder_push_pcm(s_pcm16 + FRAME_SAMPLES / 2, FRAME_SAMPLES / 2);
 #endif
 
 #if CONFIG_BATEAR_AUDIO_PERF_LOG
@@ -287,7 +283,7 @@ void AudioTask(void *pvParameters)
 #endif
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "compute_psd: %s", esp_err_to_name(err));
-            vTaskDelay(pdMS_TO_TICKS(HOP_MS));
+            vTaskDelay(pdMS_TO_TICKS(RETRY_MS));
             continue;
         }
 
@@ -295,7 +291,7 @@ void AudioTask(void *pvParameters)
         const float rms  = audio_processor_last_rms();
 
         frames_total++;
-        if ((frames_total % 300) == 0) {
+        if ((frames_total % 234) == 0) {
             ESP_LOGI(TAG, "mic heartbeat (~30s): win_rms=%.5f (gate %.4f)", rms, RMS_MIN);
             /* Silence-recovery policy:
              *   - 1st silent heartbeat (~30 s): restart the I2S channel once
@@ -328,12 +324,10 @@ void AudioTask(void *pvParameters)
             }
         }
 
-        HarmonicAnalysisResult hr;
 #if CONFIG_BATEAR_AUDIO_PERF_LOG
         const int64_t t_harm_start = esp_timer_get_time();
 #endif
-        const bool harm_ok =
-            analyze_harmonics(psd, AUDIO_PROC_PSD_BINS, HARM_F0_MIN_HZ, HARM_F0_MAX_HZ, &hr);
+        const HarmonicScore hs = harmonic_score(psd);
 #if CONFIG_BATEAR_AUDIO_PERF_LOG
         const int32_t dt_harm_us = (int32_t)(esp_timer_get_time() - t_harm_start);
         static int      s_perf_n;
@@ -370,64 +364,25 @@ void AudioTask(void *pvParameters)
         }
 #endif
 
-        float conf_display  = s_conf_ema;
+        const HarmonicTransition tr =
+            harmonic_detector_update(&s_detector, (rms < RMS_MIN) ? 0.f : hs.score);
+        const float confidence = harmonic_detector_confidence(&s_detector);
 
-        if (rms < RMS_MIN) {
-            s_conf_ema *= (1.f - EMA_ALPHA);
-            if (alarm) {
-                sustain_off++;
-                if (sustain_off >= SUSTAIN_FRAMES_OFF) {
-                    alarm = false;
-                    ESP_LOGI(TAG, "CLEAR (silent)");
-                    push_event(DRONE_EVENT_CLEAR, 0.f, 0, rms);
-                }
-            }
-        } else {
-            if (harm_ok) {
-                s_conf_ema = EMA_ALPHA * hr.confidence + (1.f - EMA_ALPHA) * s_conf_ema;
-            } else {
-                s_conf_ema = EMA_ALPHA * fminf(hr.confidence, 0.15f) + (1.f - EMA_ALPHA) * s_conf_ema;
-            }
-
-            const int active_metric = harm_ok ? 1 : 0;
-
-            if (!alarm) {
-                if (harm_ok && s_conf_ema >= CONF_ON) {
-                    sustain_on++;
-                    sustain_off = 0;
-                    if (sustain_on >= SUSTAIN_FRAMES_ON) {
-                        alarm = true;
-                        detection_count++;
-                        ESP_LOGW(TAG, "ALARM #%d: f0=%.1f Hz conf=%.2f rms=%.5f",
-                                 detection_count, hr.fundamental_hz, (double)s_conf_ema, rms);
-                        push_event(DRONE_EVENT_ALARM, hr.confidence,
-                                   hr.fundamental_bin > 255 ? 255 : hr.fundamental_bin, rms);
-                    }
-                } else {
-                    sustain_on = 0;
-                }
-            } else {
-                if (!harm_ok || s_conf_ema < CONF_OFF) {
-                    sustain_off++;
-                    sustain_on = 0;
-                    if (sustain_off >= SUSTAIN_FRAMES_OFF) {
-                        alarm = false;
-                        ESP_LOGI(TAG, "CLEAR (harm_ok=%d conf=%.2f)", harm_ok, (double)s_conf_ema);
-                        push_event(DRONE_EVENT_CLEAR, hr.confidence, active_metric, rms);
-                    }
-                } else {
-                    sustain_off = 0;
-                }
-            }
+        if (tr == HD_ALARM) {
+            detection_count++;
+            ESP_LOGW(TAG, "ALARM #%d: f0=%.1f Hz score=%.1f rms=%.5f",
+                     detection_count, hs.f0_hz, s_detector.score_ema, rms);
+            push_event(DRONE_EVENT_ALARM, confidence, hs.f0_hz, rms);
+        } else if (tr == HD_CLEAR) {
+            ESP_LOGI(TAG, "CLEAR (score=%.1f)", s_detector.score_ema);
+            push_event(DRONE_EVENT_CLEAR, confidence, 0.f, rms);
         }
 
         static int64_t last_cal_us = 0;
         const int64_t now_us       = esp_timer_get_time();
-        if (alarm && now_us - last_cal_us > 1000000LL) {
-            ESP_LOGI(TAG,
-                     "cal: f0=%.1f Hz h2=%.2f h3=%.2f snr=%.1f nf=%.2e conf_ema=%.2f rms=%.5f",
-                     hr.fundamental_hz, hr.h2_ratio, hr.h3_ratio, hr.snr, hr.noise_floor,
-                     (double)conf_display, rms);
+        if (s_detector.alarm && now_us - last_cal_us > 1000000LL) {
+            ESP_LOGI(TAG, "cal: f0=%.1f Hz score=%.1f score_ema=%.1f rms=%.5f",
+                     hs.f0_hz, hs.score, s_detector.score_ema, rms);
             last_cal_us = now_us;
         }
 
@@ -435,16 +390,11 @@ void AudioTask(void *pvParameters)
         static int64_t last_dbg_us = 0;
         if (now_us - last_dbg_us > 1000000LL) {
             ESP_LOGI(TAG,
-                     "dbg: rms=%.5f gate=%.4f harm_ok=%d conf_ema=%.2f (on=%.2f off=%.2f) "
-                     "f0=%.1f h2=%.2f h3=%.2f snr=%.1f alarm=%d",
-                     rms, RMS_MIN, harm_ok ? 1 : 0, (double)s_conf_ema,
-                     CONF_ON, CONF_OFF,
-                     hr.fundamental_hz, hr.h2_ratio, hr.h3_ratio, hr.snr,
-                     alarm ? 1 : 0);
+                     "dbg: rms=%.5f gate=%.4f f0=%.1f score=%.1f score_ema=%.1f (on=%.1f off=%.1f) alarm=%d",
+                     rms, RMS_MIN, hs.f0_hz, hs.score, s_detector.score_ema,
+                     HD_SCORE_ON, HD_SCORE_OFF, s_detector.alarm ? 1 : 0);
             last_dbg_us = now_us;
         }
 #endif
-
-        vTaskDelay(pdMS_TO_TICKS(HOP_MS));
     }
 }

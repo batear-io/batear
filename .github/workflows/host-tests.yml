@@ -19,3 +19,8 @@ jobs:
         run: |
           gcc -std=c11 -Wall -Wextra -Werror -Imain test/host/test_mesh.c main/mesh.c -o test_mesh
           ./test_mesh
+
+      - name: harmonic_detector.c
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c -lm -o test_hd
+          ./test_hd

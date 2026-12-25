@@ -2,27 +2,27 @@
 
 ## FFT Harmonic Signature
 
-Batear reads audio from an ICS-43434 I2S MEMS microphone at **16 kHz** and runs a **1024-point real FFT** (via ESP-DSP SIMD-accelerated routines) to produce a power spectral density (PSD) with **15.625 Hz/bin** resolution.
+Batear reads audio from an ICS-43434 I2S MEMS microphone at **16 kHz** and runs a **2048-point FFT** (via ESP-DSP SIMD-accelerated routines) to produce a power spectral density (PSD) with **7.8 Hz/bin** resolution.
 
-Multi-rotor drones produce a characteristic acoustic signature: a strong **fundamental frequency** (f₀, tied to motor/propeller RPM) plus clearly visible **harmonics at 2×f₀ and 3×f₀**. Batear exploits this by scanning the PSD for peaks that exhibit this harmonic ladder pattern.
+Multi-rotor drones produce a characteristic acoustic signature: a **fundamental frequency** (f₀, tied to motor/propeller RPM) plus a ladder of **harmonics at 2×f₀, 3×f₀, 4×f₀…**. The fundamental is often *not* the strongest line, so Batear scores the whole ladder instead of a single peak.
 
 ## Detection Pipeline
 
-### Harmonic Analysis
+### Background Removal
 
-For each candidate f₀ (180–2400 Hz), the detector checks whether energy peaks also exist near 2×f₀ and 3×f₀ relative to the noise floor.
+The spectrum is converted to dB and the local average (~400 Hz wide) is subtracted. Wind rumble and other broadband noise drop out; narrow tones remain.
 
-### Confidence Scoring
+### Harmonic Comb Score
 
-A 0–1 heuristic combining SNR, h2/h3 ratios, and exponential moving average smoothing reduces false alarms from transient sounds.
+For each candidate f₀ (150–900 Hz), the detector averages the level at the first 8 harmonics and subtracts the level halfway between them. The best candidate's result, in dB, is the frame score. Each harmonic is capped so that one loud tone can't trigger an alarm on its own.
 
-### Hysteresis
+### Smoothing and Hysteresis
 
-Alarm requires **2 consecutive** positive frames; clearing requires **8 consecutive** negative frames — eliminating flicker.
+The score is smoothed over ~1.5 s. The alarm is raised at 7.0 dB and cleared after ~1 s below 6.3 dB. Quiet background sits around 5 dB.
 
 ### ESP-DSP Accelerated
 
-The ESP32-S3's SIMD instructions keep the full FFT + harmonic scan well under 10 ms per frame.
+The ESP32-S3's SIMD instructions accelerate the FFT. Audio is read continuously in 128 ms frames; enable `BATEAR_AUDIO_PERF_LOG` to check the per-frame DSP time.
 
 ## Alert Transmission
 

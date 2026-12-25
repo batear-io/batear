@@ -12,12 +12,12 @@ set(SRCS "main.cpp" "lora_provision.c" "config_console.c")
 # LoRa node: one image, capabilities (mic / rx / bridge) chosen at runtime
 if(CONFIG_BATEAR_LORA_NODE)
     list(APPEND SRCS "EspIdfHal.cpp" "node_caps.c" "lora_radio.cpp" "node_rx.cpp" "mesh.c" "power_button.c"
-                     "audio_task.c" "audio_processor.c" "battery.c"
+                     "audio_task.c" "audio_processor.c" "harmonic_detector.c" "battery.c"
                      "oled.c" "mqtt_task.cpp")
 endif()
 
 if(CONFIG_BATEAR_ROLE_WIRED_DETECTOR)
-    list(APPEND SRCS "audio_task.c" "audio_processor.c" "eth_mqtt_task.cpp" "http_api.cpp"
+    list(APPEND SRCS "audio_task.c" "audio_processor.c" "harmonic_detector.c" "eth_mqtt_task.cpp" "http_api.cpp"
                      "tf_recorder.c" "manual_capture.c" "ntp_time.c")
 endif()
 
