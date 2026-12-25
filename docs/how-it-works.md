@@ -4,7 +4,7 @@
 
 Batear reads audio from an ICS-43434 I2S MEMS microphone at **16 kHz** and runs a **2048-point FFT** (via ESP-DSP SIMD-accelerated routines) to produce a power spectral density (PSD) with **7.8 Hz/bin** resolution.
 
-Multi-rotor drones produce a characteristic acoustic signature: a **fundamental frequency** (f₀, tied to motor/propeller RPM) plus a ladder of **harmonics at 2×f₀, 3×f₀, 4×f₀…**. The fundamental is often *not* the strongest line, so Batear scores the whole ladder instead of a single peak.
+Multi-rotor drones produce a characteristic acoustic signature: a **fundamental frequency** (f₀, tied to motor/propeller RPM) plus a ladder of **harmonics at 2×f₀, 3×f₀, 4×f₀…**. The fundamental is often *not* the strongest line, so Batear looks at persistent tones across the whole spectrum instead of a single peak.
 
 ## Detection Pipeline
 
@@ -12,13 +12,21 @@ Multi-rotor drones produce a characteristic acoustic signature: a **fundamental 
 
 The spectrum is converted to dB and the local average (~400 Hz wide) is subtracted. Wind rumble and other broadband noise drop out; narrow tones remain.
 
-### Harmonic Comb Score
+### Persistent Tones
 
-For each candidate f₀ (150–900 Hz), the detector averages the level at the first 8 harmonics and subtracts the level halfway between them. The best candidate's result, in dB, is the frame score. Each harmonic is capped so that one loud tone can't trigger an alarm on its own.
+Only tones that stay within one FFT bin for three frames in a row are kept. The strongest one in each of 16 frequency bands (100 Hz – 7.2 kHz) is averaged over ~3 s. Rotors hold their tones; voices, animals and knocks mostly don't.
 
-### Smoothing and Hysteresis
+### Classifier
 
-The score is smoothed over ~1.5 s. The alarm is raised at 7.0 dB and cleared after ~1 s below 6.3 dB. Quiet background sits around 5 dB.
+A very small neural network (17 inputs, 24 hidden units, ~460 weights) turns these values into a score from −6 to +6. It is trained on [batear-datasets](https://github.com/batear-io/batear-datasets) and on everyday sounds from ESC-50. See [Calibration](calibration.md#retraining) to retrain it.
+
+### Hysteresis
+
+The score is smoothed over ~1 s. The alarm is raised at +0.5 and cleared after ~1 s below −0.5.
+
+### Known Limits
+
+Steady machines (vacuum cleaners, engines, chainsaws), loud insects and some steady pure tones can still trigger an alarm. Small drones beyond ~80 m are usually missed.
 
 ### ESP-DSP Accelerated
 

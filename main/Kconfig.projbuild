@@ -168,16 +168,16 @@ config BATEAR_AUDIO_PERF_LOG
     default n
     depends on BATEAR_LORA_NODE || BATEAR_ROLE_WIRED_DETECTOR
     help
-        Uses esp_timer_get_time() around compute_psd and harmonic_score.
+        Uses esp_timer_get_time() around compute_psd and harmonic_detector_process.
         Disable for production to reduce serial spam.
 
 config BATEAR_AUDIO_DEBUG_LOG
-    bool "Log per-frame detector state (rms / harmonic score) every ~1 s"
+    bool "Log per-frame detector state (rms / f0 / score) every ~1 s"
     default n
     depends on BATEAR_LORA_NODE || BATEAR_ROLE_WIRED_DETECTOR
     help
-        Throttled (~1 Hz) print of rms, f0, raw and smoothed harmonic score,
-        and thresholds. Use to diagnose why the state machine isn't
+        Throttled (~1 Hz) print of rms, f0, classifier score and
+        thresholds. Use to diagnose why the state machine isn't
         entering ALARM with a known sound source.
 
 config BATEAR_I2S_MIC_SLOT_RIGHT

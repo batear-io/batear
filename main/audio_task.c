@@ -327,7 +327,7 @@ void AudioTask(void *pvParameters)
 #if CONFIG_BATEAR_AUDIO_PERF_LOG
         const int64_t t_harm_start = esp_timer_get_time();
 #endif
-        const HarmonicScore hs = harmonic_score(psd);
+        const HarmonicTransition tr = harmonic_detector_process(&s_detector, psd, rms < RMS_MIN);
 #if CONFIG_BATEAR_AUDIO_PERF_LOG
         const int32_t dt_harm_us = (int32_t)(esp_timer_get_time() - t_harm_start);
         static int      s_perf_n;
@@ -364,25 +364,23 @@ void AudioTask(void *pvParameters)
         }
 #endif
 
-        const HarmonicTransition tr =
-            harmonic_detector_update(&s_detector, (rms < RMS_MIN) ? 0.f : hs.score);
         const float confidence = harmonic_detector_confidence(&s_detector);
 
         if (tr == HD_ALARM) {
             detection_count++;
-            ESP_LOGW(TAG, "ALARM #%d: f0=%.1f Hz score=%.1f rms=%.5f",
-                     detection_count, hs.f0_hz, s_detector.score_ema, rms);
-            push_event(DRONE_EVENT_ALARM, confidence, hs.f0_hz, rms);
+            ESP_LOGW(TAG, "ALARM #%d: f0=%.1f Hz score=%.2f rms=%.5f",
+                     detection_count, s_detector.f0_hz, s_detector.score, rms);
+            push_event(DRONE_EVENT_ALARM, confidence, s_detector.f0_hz, rms);
         } else if (tr == HD_CLEAR) {
-            ESP_LOGI(TAG, "CLEAR (score=%.1f)", s_detector.score_ema);
+            ESP_LOGI(TAG, "CLEAR (score=%.2f)", s_detector.score);
             push_event(DRONE_EVENT_CLEAR, confidence, 0.f, rms);
         }
 
         static int64_t last_cal_us = 0;
         const int64_t now_us       = esp_timer_get_time();
         if (s_detector.alarm && now_us - last_cal_us > 1000000LL) {
-            ESP_LOGI(TAG, "cal: f0=%.1f Hz score=%.1f score_ema=%.1f rms=%.5f",
-                     hs.f0_hz, hs.score, s_detector.score_ema, rms);
+            ESP_LOGI(TAG, "cal: f0=%.1f Hz score=%.2f rms=%.5f",
+                     s_detector.f0_hz, s_detector.score, rms);
             last_cal_us = now_us;
         }
 
@@ -390,8 +388,8 @@ void AudioTask(void *pvParameters)
         static int64_t last_dbg_us = 0;
         if (now_us - last_dbg_us > 1000000LL) {
             ESP_LOGI(TAG,
-                     "dbg: rms=%.5f gate=%.4f f0=%.1f score=%.1f score_ema=%.1f (on=%.1f off=%.1f) alarm=%d",
-                     rms, RMS_MIN, hs.f0_hz, hs.score, s_detector.score_ema,
+                     "dbg: rms=%.5f gate=%.4f f0=%.1f score=%.2f (on=%.1f off=%.1f) alarm=%d",
+                     rms, RMS_MIN, s_detector.f0_hz, s_detector.score,
                      HD_SCORE_ON, HD_SCORE_OFF, s_detector.alarm ? 1 : 0);
             last_dbg_us = now_us;
         }

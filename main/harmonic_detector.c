@@ -1,38 +1,42 @@
 /*
- * harmonic_detector.c — rotor harmonic-comb score + alarm hysteresis
+ * harmonic_detector.c — drone classifier on persistent tones + alarm hysteresis
  *
  * 1. Convert the PSD to dB and subtract the local mean (~400 Hz wide), which
  *    removes wind rumble and other broadband noise but keeps narrow tones.
- * 2. For each candidate f0, average the level at f0 x 1..8 minus the level
- *    halfway between harmonics. Broad humps cancel out; a comb does not.
- * 3. Smooth the best score over time and apply hysteresis.
+ * 2. Keep only tones present in three frames in a row, take the strongest one
+ *    in each of 16 bands, and average over ~3 s. Rotors hold their tones;
+ *    voices, animals and knocks mostly do not.
+ * 3. Score the result with a small neural network, smooth, apply hysteresis.
+ *
+ * Keep in step with features() and scores() in training/train_detector.py.
  */
 
 #include "harmonic_detector.h"
 
 #include <math.h>
+#include <string.h>
 
+#include "drone_model.h"
+
+#if DM_INPUTS != HD_INPUTS
+#error "drone_model.h does not match harmonic_detector.h"
+#endif
+
+#define HALF_WIDTH      25      /* local mean spans 2*25+1 bins = ~400 Hz */
+#define LEVEL_MIN_DB    (-6.f)
+#define LEVEL_MAX_DB    15.f
+#define SCORE_LIMIT     6.f
+#define SCORE_ALPHA     0.16f
+
+/* Harmonic comb search, used to report f0. */
 #define N_HARM          8
 #define F0_MIN_HZ       150.f
 #define F0_MAX_HZ       900.f
-#define HALF_WIDTH      25      /* local mean spans 2*25+1 bins = ~400 Hz */
-#define LEVEL_MIN_DB    (-6.f)
-#define LEVEL_MAX_DB    15.f    /* stop one strong tone from faking a comb */
 
 static float s_db[HD_PSD_BINS];
 static float s_level[HD_PSD_BINS];
-
-static float peak3(int k)
-{
-    float m = s_level[k];
-    if (k > 0 && s_level[k - 1] > m) {
-        m = s_level[k - 1];
-    }
-    if (k + 1 < HD_PSD_BINS && s_level[k + 1] > m) {
-        m = s_level[k + 1];
-    }
-    return m;
-}
+static float s_wide[3][HD_PSD_BINS];    /* level spread by +-1 bin, last 3 frames */
+static int   s_cur;
 
 static void whiten(const float *psd)
 {
@@ -54,13 +58,65 @@ static void whiten(const float *psd)
     }
 }
 
-HarmonicScore harmonic_score(const float *psd)
+static void spread(float *wide)
 {
-    HarmonicScore best = { .score = 0.f, .f0_hz = 0.f };
+    for (int k = 0; k < HD_PSD_BINS; k++) {
+        const float below = s_level[(k > 0) ? k - 1 : 0];
+        const float above = s_level[(k + 1 < HD_PSD_BINS) ? k + 1 : k];
+        wide[k] = fmaxf(s_level[k], fmaxf(below, above));
+    }
+}
 
-    whiten(psd);
+/** Strength of a tone in bin k that was also there in the last two frames. */
+static float lasting(int k, const float *prev1, const float *prev2)
+{
+    return fminf(s_level[k], fminf(prev1[k], prev2[k]));
+}
 
-    /* f0 is searched in half-bin steps: f0 = m * HD_BIN_HZ / 2. */
+static void extract(float *in, const float *prev1, const float *prev2)
+{
+    for (int b = 0; b < DM_BANDS; b++) {
+        float m = LEVEL_MIN_DB;
+        for (int k = DM_EDGES[b]; k < DM_EDGES[b + 1]; k++) {
+            m = fmaxf(m, lasting(k, prev1, prev2));
+        }
+        in[b] = m;
+    }
+    int count = 0;
+    for (int k = 20; k < 900; k++) {
+        count += lasting(k, prev1, prev2) > 4.f;
+    }
+    in[DM_BANDS] = (float)count / 10.f;
+}
+
+static float classify(const HarmonicDetector *d)
+{
+    float in[DM_INPUTS];
+    for (int i = 0; i < DM_INPUTS; i++) {
+        float sum = 0.f;
+        for (int t = 0; t < d->frames; t++) {
+            sum += d->history[t][i];
+        }
+        in[i] = sum / (float)d->frames;
+    }
+
+    float out = DM_B2;
+    for (int j = 0; j < DM_HIDDEN; j++) {
+        float v = DM_B1[j];
+        for (int i = 0; i < DM_INPUTS; i++) {
+            v += DM_W1[j * DM_INPUTS + i] * in[i];
+        }
+        out += DM_W2[j] * fmaxf(v, 0.f);
+    }
+    return fminf(fmaxf(out, -SCORE_LIMIT), SCORE_LIMIT);
+}
+
+/** Fundamental whose 8 harmonics stand out most from the gaps between them. */
+static float find_f0(const float *wide)
+{
+    float best = 0.f, f0 = 0.f;
+
+    /* Searched in half-bin steps: f0 = m * HD_BIN_HZ / 2. */
     const int m0 = (int)ceilf(2.f * F0_MIN_HZ / HD_BIN_HZ);
     const int m1 = (int)floorf(2.f * F0_MAX_HZ / HD_BIN_HZ);
     for (int m = m0; m <= m1; m++) {
@@ -68,23 +124,43 @@ HarmonicScore harmonic_score(const float *psd)
         for (int h = 1; h <= N_HARM; h++) {
             /* The last gap is taken below the harmonic to stay under Nyquist. */
             const int gap = (h < N_HARM) ? 2 * h + 1 : 2 * h - 1;
-            acc += peak3((m * h + 1) / 2) - peak3((m * gap + 2) / 4);
+            acc += wide[(m * h + 1) / 2] - wide[(m * gap + 2) / 4];
         }
-        acc /= (float)N_HARM;
-        if (acc > best.score) {
-            best.score = acc;
-            best.f0_hz = (float)m * HD_BIN_HZ * 0.5f;
+        if (acc > best) {
+            best = acc;
+            f0   = (float)m * HD_BIN_HZ * 0.5f;
         }
     }
-    return best;
+    return f0;
 }
 
-HarmonicTransition harmonic_detector_update(HarmonicDetector *d, float score)
+HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *psd, bool silent)
 {
-    d->score_ema += HD_EMA_ALPHA * (score - d->score_ema);
+    if (d->frames == 0) {
+        memset(s_wide, 0, sizeof(s_wide));
+        d->score = -SCORE_LIMIT;
+    }
+
+    if (silent) {
+        memset(s_level, 0, sizeof(s_level));
+    } else {
+        whiten(psd);
+    }
+    const float *prev1 = s_wide[(s_cur + 2) % 3];
+    const float *prev2 = s_wide[(s_cur + 1) % 3];
+    spread(s_wide[s_cur]);
+    extract(d->history[d->next], prev1, prev2);
+    d->f0_hz = find_f0(s_wide[s_cur]);
+    s_cur    = (s_cur + 1) % 3;
+    d->next  = (d->next + 1) % HD_WINDOW;
+    if (d->frames < HD_WINDOW) {
+        d->frames++;
+    }
+
+    d->score += SCORE_ALPHA * (classify(d) - d->score);
 
     if (!d->alarm) {
-        if (d->score_ema >= HD_SCORE_ON) {
+        if (d->score >= HD_SCORE_ON) {
             d->alarm        = true;
             d->below_frames = 0;
             return HD_ALARM;
@@ -92,7 +168,7 @@ HarmonicTransition harmonic_detector_update(HarmonicDetector *d, float score)
         return HD_NO_CHANGE;
     }
 
-    d->below_frames = (d->score_ema < HD_SCORE_OFF) ? d->below_frames + 1 : 0;
+    d->below_frames = (d->score < HD_SCORE_OFF) ? d->below_frames + 1 : 0;
     if (d->below_frames >= HD_CLEAR_FRAMES) {
         d->alarm = false;
         return HD_CLEAR;
@@ -102,5 +178,5 @@ HarmonicTransition harmonic_detector_update(HarmonicDetector *d, float score)
 
 float harmonic_detector_confidence(const HarmonicDetector *d)
 {
-    return fminf(fmaxf(d->score_ema / LEVEL_MAX_DB, 0.f), 1.f);
+    return 1.f / (1.f + expf(-d->score));
 }
