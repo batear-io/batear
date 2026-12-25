@@ -1,45 +1,25 @@
 /*
- * audio_processor.h — ESP-DSP FFT pipeline + harmonic drone signature scan
+ * audio_processor.h — ESP-DSP FFT pipeline (scoring is in harmonic_detector.h)
  *
- * 16 kHz, 1024-point complex FFT (interleaved fc32), Hanning window,
- * 15.625 Hz/bin. Buffers in .c are 16-byte aligned for SIMD (ESP32-S3).
+ * 16 kHz, 2048-point complex FFT (interleaved fc32), Hanning window,
+ * 7.8125 Hz/bin. Buffers in .c are 16-byte aligned for SIMD (ESP32-S3).
  */
 #pragma once
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "harmonic_detector.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define AUDIO_PROC_SAMPLE_RATE_HZ   16000
-#define AUDIO_PROC_FFT_SIZE         1024
-#define AUDIO_PROC_BIN_HZ           ((float)AUDIO_PROC_SAMPLE_RATE_HZ / (float)AUDIO_PROC_FFT_SIZE)
+#define AUDIO_PROC_SAMPLE_RATE_HZ   HD_SAMPLE_RATE_HZ
+#define AUDIO_PROC_FFT_SIZE         HD_FFT_SIZE
 
 /** One-sided PSD length: bins 0 .. Nyquist (inclusive). */
-#define AUDIO_PROC_PSD_BINS         ((AUDIO_PROC_FFT_SIZE / 2) + 1)
-
-typedef struct {
-    int   fundamental_bin;
-    float fundamental_hz;
-    float fundamental_pwr;
-    float harmonic2_pwr;
-    float harmonic3_pwr;
-    float h2_ratio;       /* P(h2) / P(f0) */
-    float h3_ratio;       /* P(h3) / P(f0) */
-    float noise_floor;    /* linear power from estimate hook */
-    float snr;            /* P(f0) / noise_floor */
-    float confidence;     /* 0..1 heuristic */
-} HarmonicAnalysisResult;
-
-/**
- * Dynamic noise floor (linear power). Weak symbol — override in another TU for
- * custom masking / percentile logic. Default: mean PSD excluding DC (bin 0).
- */
-__attribute__((weak)) float audio_processor_noise_floor_estimate(const float *psd, int n_bins_half);
+#define AUDIO_PROC_PSD_BINS         HD_PSD_BINS
 
 esp_err_t audio_processor_init(void);
 void      audio_processor_deinit(void);
@@ -72,13 +52,6 @@ esp_err_t audio_processor_compute_psd(float *fft_work, const int32_t *pcm, int n
 
 const float *audio_processor_last_psd(void);
 float        audio_processor_last_rms(void);
-
-/**
- * Scan for drone-like tone with 2nd/3rd harmonics above the noise floor.
- * psd: length n_bins_half (≥ AUDIO_PROC_PSD_BINS). fundamental search in [f0_min_hz, f0_max_hz].
- */
-bool analyze_harmonics(const float *psd, int n_bins_half, float f0_min_hz, float f0_max_hz,
-                       HarmonicAnalysisResult *out);
 
 #ifdef __cplusplus
 }

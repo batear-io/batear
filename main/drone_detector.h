@@ -26,7 +26,7 @@ typedef enum {
 typedef struct {
     DroneEventType type;
     float          peak_ratio;    /* harmonic confidence at the moment of transition */
-    int            f0_bin;        /* fundamental bin index (or harm_ok flag)         */
+    int            f0_bin;        /* f0 in 15.625 Hz units, 0 on CLEAR         */
     float          rms;           /* frame RMS at transition                  */
     uint32_t       timestamp_ms;  /* xTaskGetTickCount() * portTICK_PERIOD_MS */
 } DroneEvent_t;

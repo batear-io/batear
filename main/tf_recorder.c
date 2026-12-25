@@ -3,9 +3,9 @@
  *
  * Architecture:
  *
- *   AudioTask (Core 1, 100 ms hop)
+ *   AudioTask (Core 1, 128 ms frames)
  *      │
- *      │ tf_recorder_push_pcm(int16, 1024)   ← non-blocking, drops on overrun
+ *      │ tf_recorder_push_pcm(int16, 2 x 1024) ← non-blocking, drops on overrun
  *      ▼
  *   xRingbuffer (16 KB internal SRAM, no-split)
  *      │

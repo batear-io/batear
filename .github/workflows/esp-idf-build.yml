@@ -46,7 +46,8 @@ jobs:
       - name: Capture size
         run: |
           . $IDF_PATH/export.sh
-          idf.py size 2>&1 | grep -E "^Total " > size_${{ matrix.role }}.txt
+          idf.py size 2>&1 | tee size_full.txt
+          grep -E "^Total " size_full.txt > size_${{ matrix.role }}.txt
 
       - name: Merge binary
         run: |

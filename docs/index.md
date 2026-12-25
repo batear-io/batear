@@ -36,13 +36,13 @@ hide:
 
 Drones are an increasing threat to homes, farms, and communities — and effective detection has traditionally required expensive radar or camera systems. **Batear changes that.**
 
-For ultra-low-cost hardware, Batear turns a tiny ESP32-S3 microcontroller and a MEMS microphone into an always-on acoustic drone detector. It runs entirely at the edge — **no cloud subscription, no internet connection, no ongoing cost.** Deploy one at a window, a fence line, or a rooftop and it will alert you the moment drone rotor harmonics are detected nearby.
+For ultra-low-cost hardware, Batear turns a tiny ESP32-S3 microcontroller and a MEMS microphone into an always-on acoustic drone detector. It runs entirely at the edge — **no cloud subscription, no internet connection, no ongoing cost.** Deploy one at a window, a fence line, or a rooftop and it will alert you within seconds when it hears a drone nearby.
 
 One **LoRa node** firmware runs as a **Detector** (mic + LoRa TX), a **Relay** (re-transmits other nodes' packets), or a **Gateway** (LoRa RX + OLED + LED + MQTT) — chosen per device at flash time — and the nodes form a small mesh. Any number of gateways forward alerts to **Home Assistant** via MQTT with automatic device discovery. The **Wired Detector** is a separate build that connects directly over Ethernet, bypassing LoRa entirely.
 
 ## Key Features
 
-- :microphone: **Acoustic detection** — FFT harmonic signature analysis of drone rotor noise
+- :microphone: **Acoustic detection** — FFT plus a tiny on-device neural network trained on real drone recordings
 - :lock: **AES-128-GCM encryption** — secure LoRa communication between devices
 - :satellite: **LoRa alerting** — long-range, low-power wireless alerts
 - :spider_web: **Mesh relay + multiple gateways** — relays extend range; several gateways give failover without duplicate HA devices
@@ -92,7 +92,7 @@ One **LoRa node** firmware runs as a **Detector** (mic + LoRa TX), a **Relay** (
 
     ---
 
-    Understand the FFT harmonic detection algorithm
+    Understand the FFT and classifier behind detection
 
     [:octicons-arrow-right-24: How It Works](how-it-works.md)
 

@@ -32,7 +32,7 @@ The pre-v3.0 36-byte frame (`[4B seq nonce][16B ct][16B tag]`, IV = `[8B key pre
 | 0 | 2 | `seq` | Same as header `seq` |
 | 2 | 1 | `device_id` | 0–255, unique per detector |
 | 3 | 1 | `event_type` | `0x00` CLEAR, `0x01` ALARM, `0x02` TELEMETRY (heartbeat) |
-| 4 | 1 | `f0_bin` | Harmonic fundamental bin index (`0` on heartbeat) |
+| 4 | 1 | `f0_bin` | Harmonic fundamental in 15.625 Hz units (`0` on clear and heartbeat) |
 | 5 | 1 | `rms_db` | Frame RMS, dBFS + 96 offset (`0` on heartbeat) |
 | 6 | 1 | `vbat_cv` | Battery voltage: `V = 2.50 + vbat_cv × 0.01`, range 2.50–5.05 V |
 | 7 | 1 | `fw_major` | Parsed from `esp_app_get_description()` |
