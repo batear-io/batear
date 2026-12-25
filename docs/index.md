@@ -48,7 +48,7 @@ One **LoRa node** firmware runs as a **Detector** (mic + LoRa TX), a **Relay** (
 - :spider_web: **Mesh relay + multiple gateways** — relays extend range; several gateways give failover without duplicate HA devices
 - :house: **Home Assistant integration** — MQTT with auto-discovery, LWT availability, per-detector topics
 - :zap: **Edge-only** — no cloud, no internet, no subscription
-- :moneybag: **Ultra-low-cost** — under $20 per node with off-the-shelf parts
+- :moneybag: **Ultra-low-cost** — about $15 in off-the-shelf parts for a LoRa node (Heltec V3), about $30 for a wired PoE one
 - :electric_plug: **Wired option** — Ethernet/PoE variant for fixed installations (no LoRa needed)
 - :package: **One LoRa firmware** — Detector, Relay or Gateway is a per-device setting; Wired Detector is its own build
 
