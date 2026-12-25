@@ -6,7 +6,8 @@
     python test/host/replay_dataset.py <path to batear-datasets> [--on 0.5 --off -0.5]
 
 Prints, per folder, how long the alarm was active and how many alarms were
-raised. The model was trained on these recordings, so this checks the C code
+raised. The start-up learning period is off because many clips are shorter.
+The model was trained on these recordings, so this checks the C code
 and thresholds, not accuracy: for that see training/train_detector.py.
 Labels are per folder and imperfect: "drone" folders contain silence,
 and some ambient/rural/20260428 clips contain an audible drone.
@@ -36,7 +37,7 @@ class Detector(ctypes.Structure):
 def build(tmp, on, off):
     lib = Path(tmp) / "hd.so"
     flags = [f"-DHD_SCORE_{k}=({float(v)}f)" for k, v in (("ON", on), ("OFF", off)) if v is not None]
-    subprocess.check_call(["cc", "-std=c11", "-O2", "-shared", "-fPIC", *flags,
+    subprocess.check_call(["cc", "-std=c11", "-O2", "-shared", "-fPIC", "-DHD_WARMUP_FRAMES=0", *flags,
                            str(ROOT / "main/harmonic_detector.c"), "-o", str(lib), "-lm"])
     dll = ctypes.CDLL(str(lib))
     dll.harmonic_detector_process.argtypes = [ctypes.POINTER(Detector), ctypes.c_void_p, ctypes.c_bool]

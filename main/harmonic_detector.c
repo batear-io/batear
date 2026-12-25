@@ -29,11 +29,13 @@
 #define SCORE_ALPHA     0.16f
 
 /* Tones that never move (fans, transformers, electrical interference) are
- * learned per bin and subtracted. Slower during an alarm, so that a drone in
- * flight is not learned, but a machine that raised a false alarm is in time. */
+ * learned per bin and subtracted: a plain average during warm-up, so that hum
+ * present at power-on never alarms, then a moving average. That is slower
+ * during an alarm, so that a drone in flight is not learned, but a machine
+ * that raised a false alarm is in time. */
 #define FRAME_S         ((float)HD_FFT_SIZE / (float)HD_SAMPLE_RATE_HZ)
-#define LEARN_RATE          (FRAME_S / 120.f)
-#define LEARN_RATE_ALARM    (FRAME_S / 900.f)
+#define LEARN_RATE          (FRAME_S / 60.f)
+#define LEARN_RATE_ALARM    (FRAME_S / 300.f)
 
 /* Harmonic comb search, used to report f0. */
 #define N_HARM          8
@@ -45,6 +47,7 @@ static float s_level[HD_PSD_BINS];
 static float s_wide[3][HD_PSD_BINS];    /* level spread by +-1 bin, last 3 frames */
 static int   s_cur;
 static float s_steady[HD_PSD_BINS];     /* learned level of unmoving tones */
+static int   s_learned;                 /* frames learned, capped at HD_WARMUP_FRAMES */
 
 static void whiten(const float *psd)
 {
@@ -68,6 +71,10 @@ static void whiten(const float *psd)
 
 static void subtract_steady(float rate)
 {
+    if (s_learned < HD_WARMUP_FRAMES) {
+        s_learned++;
+        rate = fmaxf(rate, 1.f / (float)s_learned);
+    }
     for (int k = 0; k < HD_PSD_BINS; k++) {
         const float v = s_level[k];
         s_level[k] = v - fmaxf(s_steady[k], 0.f);
@@ -156,6 +163,7 @@ HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *p
     if (d->frames == 0) {
         memset(s_wide, 0, sizeof(s_wide));
         memset(s_steady, 0, sizeof(s_steady));
+        s_learned = 0;
         d->score = -SCORE_LIMIT;
     }
 
@@ -179,7 +187,7 @@ HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *p
     d->score += SCORE_ALPHA * (classify(d) - d->score);
 
     if (!d->alarm) {
-        if (d->score >= HD_SCORE_ON) {
+        if (d->score >= HD_SCORE_ON && s_learned >= HD_WARMUP_FRAMES) {
             d->alarm        = true;
             d->below_frames = 0;
             return HD_ALARM;

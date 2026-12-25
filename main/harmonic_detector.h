@@ -28,6 +28,11 @@ extern "C" {
 /* Consecutive 128 ms frames below HD_SCORE_OFF needed to clear (~1 s). */
 #define HD_CLEAR_FRAMES     8
 
+/* Frames after start that only learn the background; no alarm (~30 s). */
+#ifndef HD_WARMUP_FRAMES
+#define HD_WARMUP_FRAMES    234
+#endif
+
 #define HD_WINDOW           24      /* frames averaged before scoring (~3 s) */
 #define HD_INPUTS           17
 
