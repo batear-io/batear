@@ -12,7 +12,7 @@ Batear supports two deployment models: **wireless** (a LoRa mesh of detectors, o
 │ DETECTOR (×N)    │          │ RELAY (×0..N)    │          │ GATEWAY (×1..N)      │
 │                  │   LoRa   │ optional         │   LoRa   │                      │
 │ ICS-43434 mic    │ ───────► │                  │ ───────► │ SX1262 LoRa RX       │
-│ FFT detection    │          │ re-transmits     │          │ SSD1306 OLED + LED   │
+│ FFT + classifier │          │ re-transmits     │          │ SSD1306 OLED + LED   │
 │ Battery monitor  │          │ others' packets  │          │ Wi-Fi + MQTT         │
 │ SX1262 LoRa TX   │          │ up to 3 hops     │          │ relay (optional)     │
 └──────────────────┘          └──────────────────┘          └───────────┬──────────┘
@@ -55,7 +55,7 @@ See [LoRa Protocol](protocol.md) for the frame format, replay protection and mes
 │  WIRED DETECTOR (×N) │
 │                      │       Ethernet (PoE)         ┌──────────────────────┐
 │  ICS-43434 mic       │ ───────────────────────────► │   HOME ASSISTANT     │
-│  FFT harmonic detect │       MQTT / JSON            │                      │
+│  FFT + classifier    │       MQTT / JSON            │                      │
 │  W5500 Ethernet      │                              │  Mosquitto broker    │
 │  MQTT TX             │                              │  MQTT Discovery      │
 └──────────────────────┘                              │  binary_sensor +     │

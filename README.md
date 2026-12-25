@@ -71,7 +71,7 @@ Batear is officially fiscally hosted by the **Open Source Collective (OSC)**. Yo
 
 Drones are an increasing threat to homes, farms, and communities — and effective detection has traditionally required expensive radar or camera systems. **Batear changes that.**
 
-For ultra-low-cost hardware, Batear turns a tiny ESP32-S3 microcontroller and a MEMS microphone into an always-on acoustic drone detector. It runs entirely at the edge — **no cloud subscription, no internet connection, no ongoing cost.** Deploy one at a window, a fence line, or a rooftop and it will alert you the moment drone rotor harmonics are detected nearby.
+For ultra-low-cost hardware, Batear turns a tiny ESP32-S3 microcontroller and a MEMS microphone into an always-on acoustic drone detector. It runs entirely at the edge — **no cloud subscription, no internet connection, no ongoing cost.** Deploy one at a window, a fence line, or a rooftop and it will alert you within seconds when it hears a drone nearby.
 
 One **LoRa node** firmware runs as a **Detector** (mic + LoRa TX), a **Relay** (re-transmits other nodes' packets), or a **Gateway** (LoRa RX + OLED + LED + MQTT) — chosen per device at flash time — and the nodes form a small mesh. Any number of gateways forward alerts to **Home Assistant** via MQTT with automatic device discovery, one HA device per detector. The **Wired Detector** (mic + Ethernet/PoE + MQTT) is a separate build that publishes directly over Ethernet — no LoRa or gateway required, ideal for permanent installations.
 
@@ -103,7 +103,7 @@ Full documentation is available at **[batear.io](https://docs.batear.io)**.
 | [**Hardware**](https://docs.batear.io/hardware/) | Parts list, wiring diagrams, pin map |
 | [**Build & Flash**](https://docs.batear.io/build-flash/) | Compile and flash the firmware |
 | [**Configuration**](https://docs.batear.io/configuration/) | Encryption keys, frequencies, MQTT, device IDs |
-| [**How It Works**](https://docs.batear.io/how-it-works/) | FFT harmonic detection algorithm |
+| [**How It Works**](https://docs.batear.io/how-it-works/) | FFT + on-device classifier |
 | [**Calibration**](https://docs.batear.io/calibration/) | Tuning detection thresholds |
 | [**Adding a Board**](https://docs.batear.io/adding-boards/) | Porting to new hardware |
 
@@ -123,7 +123,7 @@ Batear supports two deployment models — pick whichever fits the site:
 │ DETECTOR (×N)    │          │ RELAY (×0..N)    │          │ GATEWAY (×1..N)      │
 │                  │   LoRa   │ optional         │   LoRa   │                      │
 │ ICS-43434 mic    │ ───────► │                  │ ───────► │ SX1262 LoRa RX       │
-│ FFT detection    │          │ re-transmits     │          │ SSD1306 OLED + LED   │
+│ FFT + classifier │          │ re-transmits     │          │ SSD1306 OLED + LED   │
 │ Battery monitor  │          │ others' packets  │          │ Wi-Fi + MQTT         │
 │ SX1262 LoRa TX   │          │ up to 3 hops     │          │ relay (optional)     │
 └──────────────────┘          └──────────────────┘          └───────────┬──────────┘
@@ -149,7 +149,7 @@ Packets: AES-128-GCM, 38 bytes.
 │  WIRED DETECTOR (×N) │       Ethernet (PoE)
 │                      │ ───────────────────────────► ┌──────────────────────┐
 │  ICS-43434 mic       │       MQTT / JSON            │   HOME ASSISTANT     │
-│  FFT harmonic detect │       + REST API / OTA       │   (auto-discovery)   │
+│  FFT + classifier    │       + REST API / OTA       │   (auto-discovery)   │
 │  W5500 Ethernet      │                              └──────────────────────┘
 └──────────────────────┘
    LILYGO T-ETH-Lite S3

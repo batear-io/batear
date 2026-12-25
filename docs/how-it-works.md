@@ -1,6 +1,6 @@
 # Detection Algorithm
 
-## FFT Harmonic Signature
+## Acoustic Signature
 
 Batear reads audio from an ICS-43434 I2S MEMS microphone at **16 kHz** and runs a **2048-point FFT** (via ESP-DSP SIMD-accelerated routines) to produce a power spectral density (PSD) with **7.8 Hz/bin** resolution.
 

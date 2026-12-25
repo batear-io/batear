@@ -44,16 +44,16 @@ static void whiten(const float *psd)
         s_db[k] = 10.f * log10f(psd[k] + 1e-14f);
     }
 
-    double sum = 0.0;
+    float sum = 0.f;    /* float: the ESP32-S3 FPU has no double support */
     int lo = 0, hi = 0;     /* window is [lo, hi) */
     for (int k = 0; k < HD_PSD_BINS; k++) {
         while (hi < HD_PSD_BINS && hi <= k + HALF_WIDTH) {
-            sum += (double)s_db[hi++];
+            sum += s_db[hi++];
         }
         while (lo < k - HALF_WIDTH) {
-            sum -= (double)s_db[lo++];
+            sum -= s_db[lo++];
         }
-        const float v = s_db[k] - (float)(sum / (double)(hi - lo));
+        const float v = s_db[k] - sum / (float)(hi - lo);
         s_level[k] = fminf(fmaxf(v, LEVEL_MIN_DB), LEVEL_MAX_DB);
     }
 }
