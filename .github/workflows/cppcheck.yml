@@ -29,6 +29,7 @@ jobs:
         run: |
           git clone --depth 1 -b "$CPPCHECK_VERSION" https://github.com/danmar/cppcheck /tmp/cppcheck-src
           cmake -S /tmp/cppcheck-src -B /tmp/cppcheck-build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_INSTALL_PREFIX="$HOME/cppcheck" -DFILESDIR="$HOME/cppcheck/share/cppcheck"
           cmake --build /tmp/cppcheck-build -j"$(nproc)"
           cmake --install /tmp/cppcheck-build
