@@ -51,7 +51,6 @@ Give your node a proper home. This community-designed enclosure for the **Heltec
 
 Batear is officially fiscally hosted by the **Open Source Collective (OSC)**. Your contribution directly supports the deployment of civil defense technology where it is needed most.
 
-* 🇺🇦 **Field Testing in Ukraine**: We are partnering with local experts to verify Batear in active EW (Electronic Warfare) environments.
 * 🔬 **Hardware R&D**: Funding allows us to procure high-precision sensors (ICS-43434) and PoE-capable hardware for professional-grade reliability.
 * 🏢 **Corporate Matching**: Since we are a **501(c)(3)** non-profit project, check if your employer matches your donation!
 * 💎 **100% Transparent**: View every single receipt and transaction on our [Public Ledger](https://opencollective.com/batear#category-BUDGET).
