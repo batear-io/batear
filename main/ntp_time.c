@@ -65,14 +65,10 @@ void ntp_time_start(const char *server)
     s_started = true;
     ESP_LOGI(TAG, "SNTP started, server=%s (UTC)", host);
 }
-
-// cppcheck-suppress unusedFunction
 bool ntp_time_is_synced(void)
 {
     return s_synced;
 }
-
-// cppcheck-suppress unusedFunction
 char *ntp_time_format(char *out, size_t out_sz)
 {
     if (out == NULL || out_sz < 16) {
