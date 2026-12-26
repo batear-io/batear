@@ -79,6 +79,16 @@ The T-ETH-Lite S3 routes its TF slot to a 4-pin **SPI** footprint (not SDMMC), a
 
 Use a FAT32-formatted card ≤ 32 GB (SDHC). SDXC cards are typically pre-formatted exFAT, which the IDF SDSPI mount won't accept — reformat to FAT32 first. **Don't pull the card while a recording is in progress** — wait for the `REC stop: …_alarm.wav dur=…s` log line on the serial console so the FATFS directory entry is committed.
 
+### Flashing over a cable
+
+Many T-ETH-Lite S3 boards have **no USB port**, so the first install (and any recovery) goes through the serial pins:
+
+1. Wire a **3.3 V** USB-to-serial adapter to the board's serial pins: adapter TX → board RX, adapter RX → board TX, GND → GND. Check the pin labels on your board's silkscreen. If the board is powered over PoE, leave the adapter's 3.3 V/5 V pin unconnected.
+2. Hold **BOOT**, press and release **RST**, then release BOOT to enter download mode.
+3. Flash with the [Web Flasher](flasher/index.html) (pick the adapter's serial port) or `idf.py -p <port> flash`.
+
+After that, update over the network with `POST /api/ota`. If an update ever leaves the board unable to accept OTA, the cable is the only way back, so test a new build's OTA on a board you can reach before rolling it out to boards on a pole or a roof.
+
 ### BOOT button (push-to-talk)
 
 The on-board **BOOT** button (`GPIO 0`, the small button beside the RST button) doubles as a push-to-talk capture trigger when `BATEAR_TF_MANUAL_ENABLE=y`. Press = start recording, release = stop. The button has internal pull-up enabled at runtime; the strap reading at next reset is unaffected so `idf.py flash` keeps working unattended.
@@ -89,7 +99,7 @@ The wired detector connects directly to your network via Ethernet (RJ45). If you
     By default the wired detector uses DHCP. For fixed installations you can assign a static IP via the [serial console](configuration.md#serial-console) (`set eth_ip 192.168.1.50`) or at build time in `sdkconfig.wired_detector`. See [Configuration → Ethernet static IP](configuration.md#wired-detector-config) for details.
 
 !!! tip "OTA firmware updates"
-    The wired detector includes a built-in REST API (port 8080) that supports over-the-air firmware updates with automatic rollback. Upload a new binary with `curl -X POST --data-binary @ota_wired_detector.bin http://<ip>:8080/api/ota`. See the [REST API reference](api.md) for all endpoints.
+    The wired detector includes a built-in REST API (port 8080) that supports over-the-air firmware updates with automatic rollback. Upload a new binary with `curl -X POST -H "Authorization: Bearer <token>" --data-binary @ota_wired_detector.bin http://<ip>:8080/api/ota`. See the [REST API reference](api.md) for all endpoints.
 
 ## Gateway
 
