@@ -148,17 +148,18 @@ jobs:
             pr_number.txt
 
   # On pull requests these run on their own; here they hold back a release.
-  host-tests:
+  # Named apart from the required cppcheck check, which a skipped job would satisfy.
+  release-host-tests:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/host-tests.yml
 
-  cppcheck:
+  release-cppcheck:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/cppcheck.yml
 
   release:
     name: Publish Firmware
-    needs: [build, host-tests, cppcheck]
+    needs: [build, release-host-tests, release-cppcheck]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     steps:
