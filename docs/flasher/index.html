@@ -183,7 +183,7 @@
     <!-- Hero -->
     <section class="hero">
       <h1>Flash firmware <span>in 60 seconds</span></h1>
-      <p>No toolchain. No drivers. Connect your ESP32-S3 board via USB and flash directly from the browser.</p>
+      <p>No toolchain. No drivers. Connect your ESP32-S3 board over USB (or a USB-to-serial adapter) and flash directly from the browser.</p>
 
       <!-- Browser check -->
       <div class="browser-notice">
@@ -452,8 +452,8 @@
       <div class="steps">
         <div class="step">
           <div class="step-num">01</div>
-          <h4>Connect via USB-C</h4>
-          <p>Plug your <strong>Heltec WiFi LoRa 32 V3 / V4</strong> or <strong>LILYGO T-ETH-Lite S3</strong> into your computer using a USB-C data cable (not charge-only).</p>
+          <h4>Connect the board</h4>
+          <p>Plug your <strong>Heltec WiFi LoRa 32 V3 / V4</strong> into your computer using a USB-C data cable (not charge-only). The <strong>LILYGO T-ETH-Lite S3</strong> has no USB port on many boards: wire a 3.3&nbsp;V USB-to-serial adapter to its serial pins (adapter TX to board RX, RX to TX, GND to GND), then hold <strong>BOOT</strong>, press <strong>RST</strong> and release BOOT.</p>
         </div>
         <div class="step">
           <div class="step-num">02</div>
@@ -463,7 +463,7 @@
         <div class="step">
           <div class="step-num">03</div>
           <h4>Pick Serial Port</h4>
-          <p>A dialog will appear &mdash; select the serial port for your ESP32-S3 (usually <code>CP2102</code> or <code>USB JTAG</code>).</p>
+          <p>A dialog will appear &mdash; select the serial port for your ESP32-S3 (usually <code>CP2102</code> or <code>USB JTAG</code>, or your USB-to-serial adapter).</p>
         </div>
         <div class="step">
           <div class="step-num">04</div>
@@ -496,6 +496,7 @@
           <summary>No serial port appears in the dialog</summary>
           <div class="answer">
             Ensure you are using a <strong>data-capable</strong> USB-C cable (charge-only cables lack data lines).
+            With a USB-to-serial adapter, check that TX and RX are crossed and that the adapter uses 3.3&nbsp;V logic.
             On Linux, your user may need to be in the <code>dialout</code> group:
             <code>sudo usermod -aG dialout $USER</code>, then log out and back in.
           </div>

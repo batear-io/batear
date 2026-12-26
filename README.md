@@ -29,7 +29,7 @@ Flash firmware directly from your browser — no toolchain needed:
 
 **[Open Web Flasher](https://docs.batear.io/flasher/)**
 
-> Requires Chrome or Edge on desktop. Connect a Heltec V3/V4 (Detector, Relay or Gateway) or a LILYGO T-ETH-Lite S3 (Wired Detector) via USB-C and click Install.
+> Requires Chrome or Edge on desktop. Connect a Heltec V3/V4 (Detector, Relay or Gateway) via USB-C and click Install. The LILYGO T-ETH-Lite S3 (Wired Detector) has no USB port on many boards: connect a 3.3 V USB-to-serial adapter to its serial pins instead (see [Hardware](https://docs.batear.io/hardware/)). After the first install, update it over the network with `POST /api/ota`.
 
 ---
 
