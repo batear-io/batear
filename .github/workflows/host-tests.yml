@@ -5,6 +5,7 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_call:      # the release job waits for these tests
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -12,15 +13,40 @@ env:
 jobs:
   host-tests:
     runs-on: ubuntu-latest
+    env:
+      CFLAGS: -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all
     steps:
       - uses: actions/checkout@v5
 
       - name: mesh.c
         run: |
-          gcc -std=c11 -Wall -Wextra -Werror -Imain test/host/test_mesh.c main/mesh.c -o test_mesh
+          gcc $CFLAGS -Imain test/host/test_mesh.c main/mesh.c -o test_mesh
           ./test_mesh
 
       - name: harmonic_detector.c
         run: |
-          gcc -std=c11 -Wall -Wextra -Werror -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c -lm -o test_hd
+          gcc $CFLAGS -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c -lm -o test_hd
           ./test_hd
+
+  detection:
+    name: Detection regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache recordings
+        uses: actions/cache@v4
+        with:
+          path: ~/clips
+          key: clips-${{ hashFiles('test/host/detection_clips.csv', 'test/host/detection_regression.py') }}
+          restore-keys: clips-
+
+      - name: Replay recordings
+        shell: bash     # pipefail, so that tee does not hide a failure
+        run: |
+          pip install -q numpy soundfile soxr
+          python test/host/detection_regression.py ~/clips | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,129 @@
+group,path
+lead-in,field-tests/ambient/rural/20230701_054200.WAV
+DJI <80 m,field-tests/DJI/mavic-pro/20260428/2474750763FAA288_20260428_073020.WAV
+DJI <80 m,field-tests/DJI/mavic-pro/20260428/2474750763FAA288_20260428_073130.WAV
+DJI <80 m,field-tests/DJI/mavic-pro/20260428/2474750763FAA288_20260428_073240.WAV
+DJI <80 m,field-tests/DJI/mavic-pro/20260428/2474750763FAA288_20260428_074050.WAV
+DJI <80 m,field-tests/DJI/mavic-pro/20260428/2474750763FAA288_20260428_075600.WAV
+DJI <80 m,field-tests/DJI/mavic-pro/20260428/2474750763FAA288_20260428_075710.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_080410.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_080520.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_081110.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_081220.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_081330.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_081700.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_081810.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_082250.WAV
+DJI <80 m,field-tests/DJI/mini-4-pro/20260428/2474750763FAA288_20260428_082400.WAV
+FPV 4in,field-tests/FPV/4inch_resampled/20261215_155800.wav
+FPV 4in,field-tests/FPV/4inch_resampled/20261215_155900.wav
+FPV 4in,field-tests/FPV/4inch_resampled/20261215_160000.wav
+FPV 4in,field-tests/FPV/4inch_resampled/20261215_160100.wav
+FPV 4in,field-tests/FPV/4inch_resampled/20261215_160200.wav
+FPV 4in,field-tests/FPV/4inch_resampled/20261215_160300.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192501.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192502.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192503.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192504.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192505.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192506.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192507.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192509.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192510.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_192511.wav
+FPV 5in,field-tests/FPV/5inch_resampled/20260415_195200.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261219_003200.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261219_000800.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261220_211200.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261219_000300.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261219_000600.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261219_001700.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261219_003500.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261219_002800.wav
+FPV 7in,field-tests/FPV/7inch_resampled/20261220_204500.wav
+fireworks,field-tests/ambient/fireworks/20231231_224800.WAV
+fireworks,field-tests/ambient/fireworks/20231231_225000.WAV
+fireworks,field-tests/ambient/fireworks/20231231_225200.WAV
+rural,field-tests/ambient/rural/20230701_234400.WAV
+rural,field-tests/ambient/rural/20230702_035200.WAV
+rural,field-tests/ambient/rural/20230702_095600.WAV
+balcony,field-tests/ambient/urban/balcony/20260601_013140.wav
+balcony,field-tests/ambient/urban/balcony/20260606_040003.wav
+balcony,field-tests/ambient/urban/balcony/20260610_212503.wav
+balcony,field-tests/ambient/urban/balcony/20260612_195253.wav
+balcony,field-tests/ambient/urban/balcony/20260613_171917.wav
+balcony,field-tests/ambient/urban/balcony/20260618_155908.wav
+balcony,field-tests/ambient/urban/balcony/20260619_155054.wav
+balcony,field-tests/ambient/urban/balcony/20260621_131009.wav
+balcony,field-tests/ambient/urban/balcony/20260625_103821.wav
+balcony,field-tests/ambient/urban/balcony/20260628_172242.wav
+balcony,field-tests/ambient/urban/balcony/20260630_133512.wav
+balcony,field-tests/ambient/urban/balcony/20260703_183056.wav
+balcony,field-tests/ambient/urban/balcony/20260707_014044.wav
+balcony,field-tests/ambient/urban/balcony/20260709_013919.wav
+balcony,field-tests/ambient/urban/balcony/20260712_142042.wav
+balcony,field-tests/ambient/urban/balcony/20260713_001535.wav
+balcony,field-tests/ambient/urban/balcony/20260716_224854.wav
+balcony,field-tests/ambient/urban/balcony/20260721_170904.wav
+balcony,field-tests/ambient/urban/balcony/20260725_085440.wav
+balcony,field-tests/ambient/urban/balcony/20260728_151653.wav
+balcony,field-tests/ambient/urban/balcony/20260730_153322.wav
+balcony,field-tests/ambient/urban/balcony/20260801_161042.wav
+balcony,field-tests/ambient/urban/balcony/20260804_160656.wav
+balcony,field-tests/ambient/urban/balcony/20260809_125957.wav
+balcony,field-tests/ambient/urban/balcony/20260813_063245.wav
+balcony,field-tests/ambient/urban/balcony/20260816_012535.wav
+balcony,field-tests/ambient/urban/balcony/20260818_095710.wav
+balcony,field-tests/ambient/urban/balcony/20260827_163438.wav
+balcony,field-tests/ambient/urban/balcony/20260828_205854.wav
+balcony,field-tests/ambient/urban/balcony/20260902_001737.wav
+balcony,field-tests/ambient/urban/balcony/20260905_081257.wav
+balcony,field-tests/ambient/urban/balcony/20260907_195738.wav
+balcony,field-tests/ambient/urban/balcony/20260908_120106.wav
+balcony,field-tests/ambient/urban/balcony/20260914_154512.wav
+balcony,field-tests/ambient/urban/balcony/20260917_191305.wav
+balcony,field-tests/ambient/urban/balcony/20260919_181809.wav
+balcony,field-tests/ambient/urban/balcony/20260920_113245.wav
+balcony,field-tests/ambient/urban/balcony/20260923_092348.wav
+balcony,field-tests/ambient/urban/balcony/20260925_061201.wav
+balcony,field-tests/ambient/urban/balcony/20260928_010539.wav
+balcony,field-tests/ambient/urban/balcony/20261001_082512.wav
+balcony,field-tests/ambient/urban/balcony/20261004_201005.wav
+balcony,field-tests/ambient/urban/balcony/20261006_155539.wav
+balcony,field-tests/ambient/urban/balcony/20261008_102849.wav
+balcony,field-tests/ambient/urban/balcony/20261011_062538.wav
+balcony,field-tests/ambient/urban/balcony/20261013_185343.wav
+balcony,field-tests/ambient/urban/balcony/20261015_180759.wav
+balcony,field-tests/ambient/urban/balcony/20261018_195654.wav
+balcony,field-tests/ambient/urban/balcony/20261024_215801.wav
+balcony,field-tests/ambient/urban/balcony/20261026_195227.wav
+balcony,field-tests/ambient/urban/balcony/20261029_072104.wav
+balcony,field-tests/ambient/urban/balcony/20261031_225033.wav
+balcony,field-tests/ambient/urban/balcony/20261105_002549.wav
+balcony,field-tests/ambient/urban/balcony/20261107_174413.wav
+balcony,field-tests/ambient/urban/balcony/20261109_194106.wav
+balcony,field-tests/ambient/urban/balcony/20261112_031446.wav
+balcony,field-tests/ambient/urban/balcony/20261113_210011.wav
+balcony,field-tests/ambient/urban/balcony/20261114_051854.wav
+balcony,field-tests/ambient/urban/balcony/20261115_124827.wav
+balcony,field-tests/ambient/urban/balcony/20261118_163857.wav
+balcony,field-tests/ambient/urban/balcony/20261119_150641.wav
+balcony,field-tests/ambient/urban/balcony/20261120_064124.wav
+balcony,field-tests/ambient/urban/balcony/20261121_121225.wav
+balcony,field-tests/ambient/urban/balcony/20261122_125441.wav
+balcony,field-tests/ambient/urban/balcony/20261123_151434.wav
+balcony,field-tests/ambient/urban/balcony/20261124_201055.wav
+balcony,field-tests/ambient/urban/balcony/20261126_050935.wav
+balcony,field-tests/ambient/urban/balcony/20261127_071839.wav
+balcony,field-tests/ambient/urban/balcony/20261128_224351.wav
+balcony,field-tests/ambient/urban/balcony/20261130_074819.wav
+balcony,field-tests/ambient/urban/balcony/20261202_094443.wav
+balcony,field-tests/ambient/urban/balcony/20261205_083436.wav
+balcony,field-tests/ambient/urban/balcony/20261212_093549.wav
+balcony,field-tests/ambient/urban/balcony/20261214_144226.wav
+balcony,field-tests/ambient/urban/balcony/20261216_084920.wav
+balcony,field-tests/ambient/urban/balcony/20261218_153801.wav
+balcony,field-tests/ambient/urban/balcony/20261221_053950.wav
+balcony,field-tests/ambient/urban/balcony/20261222_134143.wav
+balcony,field-tests/ambient/urban/balcony/20261224_135604.wav
+balcony,field-tests/ambient/urban/balcony/20261225_074715.wav

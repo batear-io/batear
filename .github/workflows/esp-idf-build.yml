@@ -16,19 +16,24 @@ jobs:
   build:
     name: Build ${{ matrix.role }}
     runs-on: ubuntu-latest
-    container: espressif/idf:release-v6.0
+    # release-v6.0 as of 2026-12-09. Pinned so that a tag always builds the same
+    # firmware; update the digest in a PR of its own.
+    container: espressif/idf@sha256:e87000d04fbfd30aa98bda5f2e7ec6f4fd4e25130f04e895bcb162a5b6a8c130
     strategy:
       matrix:
         include:
           - role: node_v3
             sdkconfig_extra: sdkconfig.node_v3
             flash_size: 8MB
+            min_free_ram: 120000
           - role: node_v4
             sdkconfig_extra: sdkconfig.node_v4
             flash_size: 16MB
+            min_free_ram: 120000
           - role: wired_detector
             sdkconfig_extra: sdkconfig.wired_detector
             flash_size: 16MB
+            min_free_ram: 150000
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -49,6 +54,13 @@ jobs:
           idf.py size 2>&1 | tee size_full.txt
           grep -E "^Total " size_full.txt > size_${{ matrix.role }}.txt
 
+      # Wi-Fi, MQTT and the tasks allocate from what is left here.
+      - name: Check free internal RAM
+        run: |
+          free=$(awk -F'│' '$2 ~ /^ *DIRAM *$/ {gsub(/ /, "", $5); print $5}' size_full.txt)
+          echo "free: ${free:-not found} B, required: ${{ matrix.min_free_ram }} B"
+          [ "${free:-0}" -ge ${{ matrix.min_free_ram }} ]
+
       - name: Merge binary
         run: |
           . $IDF_PATH/export.sh
@@ -58,12 +70,18 @@ jobs:
             0x8000 build/partition_table/partition-table.bin \
             0x10000 build/batear.bin
 
+      # Only the wired detector has OTA partitions.
+      - name: Copy OTA image
+        if: matrix.role == 'wired_detector'
+        run: cp build/batear.bin ota_wired_detector.bin
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ matrix.role }}
           path: |
             merged_${{ matrix.role }}.bin
+            ota_*.bin
             size_${{ matrix.role }}.txt
 
   size-report:
@@ -129,9 +147,18 @@ jobs:
             size_report.md
             pr_number.txt
 
+  # On pull requests these run on their own; here they hold back a release.
+  host-tests:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/host-tests.yml
+
+  cppcheck:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/cppcheck.yml
+
   release:
     name: Publish Firmware
-    needs: build
+    needs: [build, host-tests, cppcheck]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     steps:
@@ -171,3 +198,4 @@ jobs:
             merged_node_v3.bin
             merged_node_v4.bin
             merged_wired_detector.bin
+            ota_wired_detector.bin

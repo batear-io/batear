@@ -65,10 +65,10 @@ Returns the latest detection state:
 
 ## POST /api/ota
 
-Upload a firmware binary to perform an over-the-air update. The device uses a two-OTA-partition layout with automatic rollback protection.
+Upload a firmware binary to perform an over-the-air update. Use `ota_wired_detector.bin` from the [release page](https://github.com/batear-io/batear/releases/latest) (after v3.2.1), or `build/batear.bin` from your own build. The `merged_*.bin` files are for flashing over USB and do not work here. The device uses a two-OTA-partition layout with automatic rollback protection.
 
 ```bash
-curl -X POST --data-binary @firmware.bin \
+curl -X POST --data-binary @ota_wired_detector.bin \
   -H "Authorization: Bearer MyS3cretToken" \
   http://<ip>:8080/api/ota
 ```

@@ -12,6 +12,8 @@
 
 <p align="center">
   <a href="https://github.com/batear-io/batear/actions/workflows/esp-idf-build.yml"><img src="https://github.com/batear-io/batear/actions/workflows/esp-idf-build.yml/badge.svg" alt="Firmware Build"></a>
+  <a href="https://github.com/batear-io/batear/releases/latest"><img src="https://img.shields.io/github/v/release/batear-io/batear" alt="Latest Release"></a>
+  <a href="https://github.com/batear-io/batear/actions/workflows/host-tests.yml"><img src="https://github.com/batear-io/batear/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host Unit Tests"></a>
   <a href="https://github.com/batear-io/batear/actions/workflows/cppcheck.yml"><img src="https://github.com/batear-io/batear/actions/workflows/cppcheck.yml/badge.svg" alt="Static Analysis"></a>
 </p>
 

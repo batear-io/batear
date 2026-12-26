@@ -34,29 +34,34 @@ class Detector(ctypes.Structure):
                 ("below_frames", ctypes.c_int), ("alarm", ctypes.c_bool)]
 
 
-def build(tmp, on, off):
+def build(tmp, on=None, off=None, warmup=False):
     lib = Path(tmp) / "hd.so"
     flags = [f"-DHD_SCORE_{k}=({float(v)}f)" for k, v in (("ON", on), ("OFF", off)) if v is not None]
-    subprocess.check_call(["cc", "-std=c11", "-O2", "-shared", "-fPIC", "-DHD_WARMUP_FRAMES=0", *flags,
+    subprocess.check_call(["cc", "-std=c11", "-O2", "-shared", "-fPIC", *([] if warmup else ["-DHD_WARMUP_FRAMES=0"]), *flags,
                            str(ROOT / "main/harmonic_detector.c"), "-o", str(lib), "-lm"])
     dll = ctypes.CDLL(str(lib))
     dll.harmonic_detector_process.argtypes = [ctypes.POINTER(Detector), ctypes.c_void_p, ctypes.c_bool]
     return dll
 
 
-def replay(dll, path):
+def spectra(path):
+    """Power spectrum and RMS of each frame, as audio_task.c computes them."""
     x, sr = sf.read(path, dtype="float32", always_2d=True)
     x = x.mean(axis=1)
     if sr != RATE:
         x = soxr.resample(x, sr, RATE)
     x = x[: len(x) // N * N].reshape(-1, N) * np.hanning(N).astype("f4")
     psd = (np.abs(np.fft.rfft(x, axis=1)) ** 2).astype("f4")
-    rms = np.sqrt((x ** 2).mean(axis=1))
+    return psd, np.sqrt((x ** 2).mean(axis=1))
+
+
+def replay(dll, path):
+    psd, rms = spectra(path)
     det, active, alarms = Detector(), 0, 0
     for p, r in zip(psd, rms):
         alarms += dll.harmonic_detector_process(ctypes.byref(det), p.ctypes.data, bool(r < RMS_MIN)) == 1
         active += det.alarm
-    return len(x), active, alarms
+    return len(psd), active, alarms
 
 
 def main():
