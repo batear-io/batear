@@ -86,6 +86,7 @@ static const char *TAG = "support";
 /* ESP-IDF tunes the PSRAM timing at every boot by writing 64 bytes to its very
  * start, which is where this section begins. Leave that part unused. */
 static EXT_RAM_NOINIT_ATTR struct {
+    // cppcheck-suppress unusedStructMember ; padding, never read
     uint8_t     unused[1024];
     SupportRing ring;
 } s_mem;
