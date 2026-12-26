@@ -24,7 +24,7 @@ To see background scores without an alarm, enable `BATEAR_AUDIO_DEBUG_LOG` and w
 
 ## Replaying Recordings
 
-`test/host/replay_dataset.py` runs the same C code over [batear-datasets](https://github.com/batear-io/batear-datasets) on your computer. Use `--on` / `--off` to try thresholds before flashing.
+`test/host/replay_dataset.py` runs the same C code over [batear-datasets](https://github.com/batear-io/batear-datasets) on your computer. Use `--on` / `--off` to try thresholds before flashing. CI replays a fixed set of recordings the same way (`test/host/detection_regression.py`) and fails if fewer drones are found or more false alarms are raised.
 
 ## Retraining
 

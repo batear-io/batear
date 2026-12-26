@@ -539,7 +539,7 @@
           <div class="answer">
             The wired detector includes a built-in REST API on port <code>8080</code>.
             Upload a new firmware binary with:
-            <code>curl -X POST --data-binary @firmware.bin http://&lt;ip&gt;:8080/api/ota</code>.
+            <code>curl -X POST --data-binary @ota_wired_detector.bin http://&lt;ip&gt;:8080/api/ota</code>.
             If you set an HTTP auth token, add
             <code>-H "Authorization: Bearer &lt;token&gt;"</code>.
             The device reboots automatically after a successful upload, and rolls back if the

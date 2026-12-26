@@ -5,6 +5,7 @@ on:
     branches: [ main, feature/** ]
   pull_request:
     branches: [ main ]
+  workflow_call:      # the release job waits for this check
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
