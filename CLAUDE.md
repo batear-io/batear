@@ -107,6 +107,7 @@ batear/
 │   ├── eth_mqtt_task.cpp/.h    # [wired]    W5500 Ethernet + MQTT + HA Discovery
 │   ├── http_api.cpp/.h         # [wired]    REST API + OTA (GET info/status/recordings, POST ota/config/reboot, DELETE recordings)
 │   ├── tf_recorder.c/.h        # [wired]    microSD WAV capture (ALARM auto + BOOT push-to-talk manual + always-on)
+│   ├── support_log.c/.h        # [wired]    recent log kept in PSRAM across restarts, for GET /api/support (host test: test/host/test_support_log.c)
 │   ├── manual_capture.c/.h     # [wired]    BOOT (GPIO 0) push-to-talk handler
 │   ├── ntp_time.c/.h           # [wired]    SNTP for recording filename timestamps
 │   ├── node_rx.cpp/.h          # [node]     decrypt + replay check + OLED + LED → MQTT

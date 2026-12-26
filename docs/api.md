@@ -8,6 +8,7 @@ The wired detector runs an HTTP server on port **8080** (configurable via `CONFI
 |:---|:---|:---|:---|
 | `GET` | `/api/info` | No | Device metadata (version, uptime, free heap, partition) |
 | `GET` | `/api/status` | No | Current detection state (drone_detected, confidence, rms_db) |
+| `GET` | `/api/support` | Bearer | Support file: diagnostics and recent log. |
 | `GET` | `/api/recordings` | No | List captured WAV files (TF recorder only). |
 | `GET` | `/api/recordings/storage` | No | TF storage stats (mounted, used/free MiB, drops). |
 | `GET` | `/api/recordings/<file>` | No | Stream a specific WAV (chunked, `audio/wav`). |
@@ -62,6 +63,19 @@ Returns the latest detection state:
   "timestamp": 3600
 }
 ```
+
+## GET /api/support
+
+Downloads one text file for troubleshooting, so you don't need a serial cable:
+
+```bash
+curl -H "Authorization: Bearer MyS3cretToken" -o batear-support.txt \
+  http://<ip>:8080/api/support
+```
+
+It contains the firmware version, uptime, reason for the last reset, free memory, settings, detection and SD card state, a task list, and the last 256 KB of log. The log also covers the time before a restart or crash. It is lost when the power goes out.
+
+The MQTT password and the API token are masked. IP addresses, the broker address and the device name are not, so check the file before you share it in public.
 
 ## POST /api/ota
 
