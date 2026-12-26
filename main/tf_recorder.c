@@ -58,7 +58,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/statvfs.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <time.h>
@@ -75,9 +74,10 @@ static const char *TAG = "tf_rec";
 #define MOUNT_POINT         "/sdcard"
 #define REC_ROOT            MOUNT_POINT "/rec"
 
-#define RING_FRAMES         8
+#define RING_FRAMES         64  /* 4 s in PSRAM: rides out slow card writes */
+#define RING_FRAMES_SRAM    8   /* fallback when PSRAM is unavailable */
 #define FRAME_SAMPLES_MAX   1024
-#define RING_SIZE_BYTES     (RING_FRAMES * FRAME_SAMPLES_MAX * BYTES_PER_SAMPLE)
+#define RING_BYTES(frames)  ((frames) * FRAME_SAMPLES_MAX * BYTES_PER_SAMPLE)
 
 #define WRITER_TASK_STACK   (6 * 1024)
 #define WRITER_TASK_PRIO    2  /* below EthMqttTask (configMAX_PRIORITIES - 3) */
@@ -121,6 +121,7 @@ static size_t           s_preroll_count;      /* valid samples (≤ cap)   */
 
 /* Stats, mutex-protected so REST/MQTT can read concurrently. */
 static TfRecorderStats  s_stats;
+static uint64_t         s_used_bytes;         /* mutex-protected; see rescan_storage() */
 static volatile uint32_t s_drops_atomic;      /* incremented from AudioTask, snapshot under mutex */
 
 /* ---- helpers ---- */
@@ -323,29 +324,80 @@ static uint32_t scan_recordings(uint64_t *total_bytes_out, FileEntry **entries_o
     return count;
 }
 
-/* If used > MAX_MB, delete oldest files until under the cap. */
+/* Free / total space. FATFS caches the free count, so only the first call
+ * after mounting may have to walk the FAT. */
+static void refresh_card_space(void)
+{
+    uint64_t total = 0, avail = 0;
+    if (!s_mounted || esp_vfs_fat_info(MOUNT_POINT, &total, &avail) != ESP_OK) return;
+    stats_lock();
+    s_stats.free_mb  = (uint32_t)(avail / (1024ULL * 1024ULL));
+    s_stats.total_mb = (uint32_t)(total / (1024ULL * 1024ULL));
+    stats_unlock();
+}
+
+/* Add to (or subtract from) the running totals. */
+static void account_files(int32_t files, int64_t bytes)
+{
+    stats_lock();
+    s_stats.files   += files;
+    s_used_bytes    += bytes;
+    s_stats.used_mb  = (uint32_t)(s_used_bytes / (1024ULL * 1024ULL));
+    stats_unlock();
+}
+
+void tf_recorder_note_deleted(uint32_t bytes)
+{
+    if (s_mounted) account_files(-1, -(int64_t)bytes);
+}
+
+/* Count the recordings from scratch. This stats every file and takes seconds
+ * with hundreds of them, so it runs at boot only; after that the totals are
+ * kept up to date by account_files(). */
+static void rescan_storage(void)
+{
+    if (!s_mounted) return;
+    uint64_t used = 0;
+    uint32_t files = scan_recordings(&used, NULL);
+    stats_lock();
+    s_stats.files = 0;
+    s_used_bytes  = 0;
+    stats_unlock();
+    account_files((int32_t)files, (int64_t)used);
+    refresh_card_space();
+}
+
+/* If used > MAX_MB, delete the oldest files. Goes 5% below the cap so a full
+ * card is not scanned again after every recording. */
 static void enforce_fifo_cap(void)
 {
     if (!s_mounted) return;
 
     const uint64_t cap_bytes = (uint64_t)CONFIG_BATEAR_TF_MAX_MB * 1024ULL * 1024ULL;
+    stats_lock();
+    const bool over = s_used_bytes > cap_bytes;
+    stats_unlock();
+    if (!over) return;
+
+    const uint64_t target = cap_bytes - cap_bytes / 20;
     uint64_t total = 0;
     FileEntry *entries = NULL;
     uint32_t n = scan_recordings(&total, &entries);
 
-    if (total <= cap_bytes || n == 0 || !entries) {
+    if (n == 0 || !entries) {
         free(entries);
         return;
     }
 
     qsort(entries, n, sizeof(FileEntry), file_entry_cmp_mtime);
 
-    for (uint32_t i = 0; i < n && total > cap_bytes; i++) {
+    for (uint32_t i = 0; i < n && total > target; i++) {
         char full[PATH_MAX_LEN];
         if (snprintf(full, sizeof(full), "%s/%s", s_dir, entries[i].name) >= (int)sizeof(full)) continue;
         if (unlink(full) == 0) {
             ESP_LOGI(TAG, "FIFO: deleted %s (%llu B)", entries[i].name, (unsigned long long)entries[i].size);
             total -= entries[i].size;
+            account_files(-1, -(int64_t)entries[i].size);
         } else {
             ESP_LOGW(TAG, "FIFO: unlink %s failed: %s", entries[i].name, strerror(errno));
         }
@@ -353,30 +405,17 @@ static void enforce_fifo_cap(void)
     free(entries);
 }
 
-static void refresh_storage_stats(void)
+/* Notice a pulled card while idle. Opening the directory reads a few sectors,
+ * unlike a full scan. */
+static void check_card_present(void)
 {
     if (!s_mounted) return;
-
-    uint64_t used = 0;
-    uint32_t files = scan_recordings(&used, NULL);
-
-    uint32_t free_mb = 0, total_mb = 0;
-    struct statvfs vfs;
-    if (statvfs(MOUNT_POINT, &vfs) == 0) {
-        uint64_t free_bytes  = (uint64_t)vfs.f_bavail * (uint64_t)vfs.f_frsize;
-        uint64_t total_bytes = (uint64_t)vfs.f_blocks * (uint64_t)vfs.f_frsize;
-        free_mb  = (uint32_t)(free_bytes  / (1024ULL * 1024ULL));
-        total_mb = (uint32_t)(total_bytes / (1024ULL * 1024ULL));
+    DIR *d = opendir(s_dir);
+    if (d) {
+        closedir(d);
     } else if (errno_is_card_gone(errno)) {
         mark_card_gone();
     }
-
-    stats_lock();
-    s_stats.used_mb  = (uint32_t)(used / (1024ULL * 1024ULL));
-    s_stats.free_mb  = free_mb;
-    s_stats.total_mb = total_mb;
-    s_stats.files    = files;
-    stats_unlock();
 }
 
 /* ---- WAV file handle ---- */
@@ -400,8 +439,6 @@ static bool wav_open(WavFile *w, const char *suffix)
 
     char full[PATH_MAX_LEN];
     if (snprintf(full, sizeof(full), "%s/%s", s_dir, w->name) >= (int)sizeof(full)) return false;
-
-    enforce_fifo_cap();
 
     w->fp = fopen(full, "wb");
     if (!w->fp) {
@@ -489,7 +526,9 @@ static void wav_close(WavFile *w)
     s_stats.recording = false;
     stats_unlock();
 
-    refresh_storage_stats();
+    account_files(1, (int64_t)w->data_bytes + WAV_HEADER_SIZE);
+    enforce_fifo_cap();
+    refresh_card_space();
 }
 
 /* ---- writer task ----------------------------------------------------- */
@@ -625,7 +664,7 @@ static void writer_task(void *arg)
             stats_lock();
             s_stats.drops = s_drops_atomic;
             stats_unlock();
-            refresh_storage_stats();
+            check_card_present();
             s_last_stats_us = now;
         }
     }
@@ -720,7 +759,12 @@ esp_err_t tf_recorder_init(const char *wired_id)
 
     s_stats_mtx = xSemaphoreCreateMutex();
     s_cmd_queue = xQueueCreate(8, sizeof(TfCmd_t));
-    s_pcm_ring  = xRingbufferCreate(RING_SIZE_BYTES, RINGBUF_TYPE_NOSPLIT);
+    s_pcm_ring  = xRingbufferCreateWithCaps(RING_BYTES(RING_FRAMES), RINGBUF_TYPE_NOSPLIT,
+                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_pcm_ring) {
+        ESP_LOGW(TAG, "PSRAM ring alloc failed — using a small internal one");
+        s_pcm_ring = xRingbufferCreate(RING_BYTES(RING_FRAMES_SRAM), RINGBUF_TYPE_NOSPLIT);
+    }
     if (!s_stats_mtx || !s_cmd_queue || !s_pcm_ring) {
         ESP_LOGE(TAG, "primitive alloc failed");
         return ESP_ERR_NO_MEM;
@@ -751,7 +795,7 @@ esp_err_t tf_recorder_init(const char *wired_id)
         s_mounted = true;
         mkdir(REC_ROOT, 0775);
         mkdir(s_dir, 0775);
-        refresh_storage_stats();
+        rescan_storage();
         enforce_fifo_cap();
     }
 

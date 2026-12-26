@@ -77,6 +77,9 @@ void tf_recorder_get_stats(TfRecorderStats *out);
  */
 bool tf_recorder_resolve_path(const char *name, char *out, size_t out_sz);
 
+/* Tell the recorder that a recording of `bytes` was deleted from outside. */
+void tf_recorder_note_deleted(uint32_t bytes);
+
 /** Recording directory for opendir() in REST handlers. NULL if not mounted. */
 const char *tf_recorder_dir(void);
 
