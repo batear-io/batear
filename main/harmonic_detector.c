@@ -6,7 +6,11 @@
  * 2. Keep only tones present in three frames in a row, take the strongest one
  *    in each of 16 bands, and average over ~3 s. Rotors hold their tones;
  *    voices, animals and knocks mostly do not.
+ *    Also count them, and rate how well they fit one harmonic series.
  * 3. Score the result with a small neural network, smooth, apply hysteresis.
+ *
+ * The network was trained to raise the alarm for 8 % of everyday sounds it
+ * has not heard before; its output is shifted to put that point at HD_SCORE_ON.
  *
  * Keep in step with features() and scores() in training/train_detector.py.
  */
@@ -18,7 +22,7 @@
 
 #include "drone_model.h"
 
-#if DM_INPUTS != HD_INPUTS
+#if DM_INPUTS != HD_INPUTS || DM_INPUTS != DM_BANDS + 2 + DM_WIDE
 #error "drone_model.h does not match harmonic_detector.h"
 #endif
 
@@ -29,15 +33,26 @@
 #define SCORE_ALPHA     0.16f
 
 /* Tones that never move (fans, transformers, electrical interference) are
- * learned per bin and subtracted: a plain average during warm-up, so that hum
- * present at power-on never alarms, then a moving average. That is slower
- * during an alarm, so that a drone in flight is not learned, but a machine
- * that raised a false alarm is in time. */
-#define FRAME_S         ((float)HD_FFT_SIZE / (float)HD_SAMPLE_RATE_HZ)
-#define LEARN_RATE          (FRAME_S / 60.f)
-#define LEARN_RATE_ALARM    (FRAME_S / 300.f)
+ * learned per bin and subtracted. A machine is in the same bin all the time,
+ * while the pitch of rotors wanders, so what is tracked is not the mean but the
+ * level exceeded STEADY_SHARE of the time: near zero for a hovering drone.
+ * Learning is fast during warm-up, so that hum present at power-on never
+ * alarms, and slow during an alarm, so that a drone in flight is not learned,
+ * but a machine that raised a false alarm is within minutes. */
+#ifndef STEADY_SHARE
+#define STEADY_SHARE        0.65f
+#endif
+#ifndef STEP_DB
+#define STEP_DB             0.10f   /* per frame; rises by (1 - STEADY_SHARE) of it */
+#endif
+#ifndef STEP_ALARM_DB
+#define STEP_ALARM_DB       0.03f
+#endif
+#ifndef STEP_WARMUP_DB
+#define STEP_WARMUP_DB      0.60f
+#endif
 
-/* Harmonic comb search, used to report f0. */
+/* Harmonic comb search, for the network and to report f0. */
 #define N_HARM          8
 #define F0_MIN_HZ       150.f
 #define F0_MAX_HZ       900.f
@@ -69,16 +84,16 @@ static void whiten(const float *psd)
     }
 }
 
-static void subtract_steady(float rate)
+static void subtract_steady(float step)
 {
     if (s_learned < HD_WARMUP_FRAMES) {
         s_learned++;
-        rate = fmaxf(rate, 1.f / (float)s_learned);
+        step = STEP_WARMUP_DB;
     }
     for (int k = 0; k < HD_PSD_BINS; k++) {
         const float v = s_level[k];
         s_level[k] = v - fmaxf(s_steady[k], 0.f);
-        s_steady[k] += rate * (v - s_steady[k]);
+        s_steady[k] += (v > s_steady[k]) ? step * (1.f - STEADY_SHARE) : -step * STEADY_SHARE;
     }
 }
 
@@ -97,7 +112,16 @@ static float lasting(int k, const float *prev1, const float *prev2)
     return fminf(s_level[k], fminf(prev1[k], prev2[k]));
 }
 
-static void extract(float *in, const float *prev1, const float *prev2)
+static int count_tones(int from, int to, const float *prev1, const float *prev2)
+{
+    int n = 0;
+    for (int k = from; k < to; k++) {
+        n += lasting(k, prev1, prev2) > 4.f;
+    }
+    return n;
+}
+
+static void extract(float *in, const float *prev1, const float *prev2, float comb)
 {
     for (int b = 0; b < DM_BANDS; b++) {
         float m = LEVEL_MIN_DB;
@@ -106,11 +130,13 @@ static void extract(float *in, const float *prev1, const float *prev2)
         }
         in[b] = m;
     }
-    int count = 0;
-    for (int k = 20; k < 900; k++) {
-        count += lasting(k, prev1, prev2) > 4.f;
+    in += DM_BANDS;
+    *in++ = (float)count_tones(20, 900, prev1, prev2) / 10.f;
+    *in++ = comb;
+    for (int b = 0; b < DM_WIDE; b++) {
+        const int from = DM_WIDE_EDGES[b], to = DM_WIDE_EDGES[b + 1];
+        *in++ = 50.f * (float)count_tones(from, to, prev1, prev2) / (float)(to - from);
     }
-    in[DM_BANDS] = (float)count / 10.f;
 }
 
 static float classify(const HarmonicDetector *d)
@@ -135,8 +161,9 @@ static float classify(const HarmonicDetector *d)
     return fminf(fmaxf(out, -SCORE_LIMIT), SCORE_LIMIT);
 }
 
-/** Fundamental whose 8 harmonics stand out most from the gaps between them. */
-static float find_f0(const float *wide)
+/** Fundamental whose 8 harmonics stand out most from the gaps between them,
+ *  and by how much on average (dB). */
+static float find_f0(const float *wide, float *comb)
 {
     float best = 0.f, f0 = 0.f;
 
@@ -155,6 +182,7 @@ static float find_f0(const float *wide)
             f0   = (float)m * HD_BIN_HZ * 0.5f;
         }
     }
+    *comb = best / (float)N_HARM;
     return f0;
 }
 
@@ -171,13 +199,14 @@ HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *p
         memset(s_level, 0, sizeof(s_level));
     } else {
         whiten(psd);
-        subtract_steady(d->alarm ? LEARN_RATE_ALARM : LEARN_RATE);
+        subtract_steady(d->alarm ? STEP_ALARM_DB : STEP_DB);
     }
     const float *prev1 = s_wide[(s_cur + 2) % 3];
     const float *prev2 = s_wide[(s_cur + 1) % 3];
     spread(s_wide[s_cur]);
-    extract(d->history[d->next], prev1, prev2);
-    d->f0_hz = find_f0(s_wide[s_cur]);
+    float comb;
+    d->f0_hz = find_f0(s_wide[s_cur], &comb);
+    extract(d->history[d->next], prev1, prev2, comb);
     s_cur    = (s_cur + 1) % 3;
     d->next  = (d->next + 1) % HD_WINDOW;
     if (d->frames < HD_WINDOW) {

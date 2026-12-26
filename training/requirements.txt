@@ -2,3 +2,4 @@ numpy
 scikit-learn
 soundfile
 soxr
+huggingface_hub

@@ -29,7 +29,7 @@ RMS_MIN = 0.0004  # audio_task.c
 
 
 class Detector(ctypes.Structure):
-    _fields_ = [("history", ctypes.c_float * 17 * 24), ("frames", ctypes.c_int), ("next", ctypes.c_int),
+    _fields_ = [("history", ctypes.c_float * 23 * 24), ("frames", ctypes.c_int), ("next", ctypes.c_int),
                 ("score", ctypes.c_float), ("f0_hz", ctypes.c_float),
                 ("below_frames", ctypes.c_int), ("alarm", ctypes.c_bool)]
 
@@ -67,6 +67,8 @@ def main():
     args = ap.parse_args()
 
     base = args.dataset / "field-tests"
+    if not base.exists():   # any folder of recordings
+        base = args.dataset
     rows = collections.defaultdict(list)
     with tempfile.TemporaryDirectory() as tmp:
         dll = build(tmp, args.on, args.off)
