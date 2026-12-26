@@ -38,6 +38,7 @@
 #include "drone_detector.h"
 #include "audio_task.h"
 #include "eth_mqtt_task.h"
+#include "support_log.h"
 #include "esp_ota_ops.h"
 #endif
 
@@ -51,6 +52,9 @@ extern "C" void app_main(void)
 {
 #ifdef CONFIG_BATEAR_LORA_NODE
     power_button_boot();
+#endif
+#ifdef CONFIG_BATEAR_ROLE_WIRED_DETECTOR
+    support_log_start();
 #endif
 
     {

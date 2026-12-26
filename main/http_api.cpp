@@ -10,6 +10,8 @@
 #include "sdkconfig.h"
 
 #if CONFIG_BATEAR_ROLE_WIRED_DETECTOR
+#include "ntp_time.h"
+#include "support_log.h"
 #include "tf_recorder.h"
 #endif
 
@@ -19,6 +21,7 @@
 #include "esp_timer.h"
 #include "esp_ota_ops.h"
 #include "esp_app_desc.h"
+#include "esp_heap_caps.h"
 #include "esp_netif.h"
 #include "nvs.h"
 
@@ -26,6 +29,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
+#include <cstdarg>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
@@ -349,7 +353,9 @@ static esp_err_t handle_config(httpd_req_t *req)
 
         nvs_set_str(h, key, val);
         count++;
-        ESP_LOGI(TAG, "config: %s = \"%s\"", key, val);
+        /* The log can be downloaded, so keep secrets out of it. */
+        const bool secret = strcmp(key, "mqtt_pass") == 0 || strcmp(key, "http_token") == 0;
+        ESP_LOGI(TAG, "config: %s = \"%s\"", key, secret ? "***" : val);
     }
 
     nvs_commit(h);
@@ -383,6 +389,188 @@ static esp_err_t handle_reboot(httpd_req_t *req)
 
     return ESP_OK;
 }
+
+#if CONFIG_BATEAR_ROLE_WIRED_DETECTOR
+/* ================================================================
+ * GET /api/support — diagnostics and recent log as one text file
+ * ================================================================ */
+
+static const char *reset_reason_name(esp_reset_reason_t r)
+{
+    switch (r) {
+    case ESP_RST_POWERON:   return "power on";
+    case ESP_RST_SW:        return "software restart";
+    case ESP_RST_PANIC:     return "CRASH (panic)";
+    case ESP_RST_INT_WDT:   return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT:  return "CRASH (task watchdog)";
+    case ESP_RST_WDT:       return "CRASH (watchdog)";
+    case ESP_RST_BROWNOUT:  return "BROWNOUT (supply voltage too low)";
+    default:                return "other";
+    }
+}
+
+/* Working memory of the handler, too large for the server's stack. */
+struct SupportWork {
+    char text[512];
+    char mqtt_url[160];
+    char mqtt_pass[128];
+    char value[128];
+};
+
+static void read_cfg(const char *key, char *dst, size_t size, const char *fallback)
+{
+    nvs_handle_t h;
+    bool ok = false;
+    if (nvs_open("wired_cfg", NVS_READONLY, &h) == ESP_OK) {
+        size_t len = size;
+        ok = nvs_get_str(h, key, dst, &len) == ESP_OK;
+        nvs_close(h);
+    }
+    if (!ok) snprintf(dst, size, "%s", fallback);
+}
+
+static esp_err_t support_send(httpd_req_t *req, SupportWork *w)
+{
+    const char *const secrets[] = { w->mqtt_pass, s_auth_token };
+    support_redact(w->text, secrets, 2);
+    return w->text[0] ? httpd_resp_sendstr_chunk(req, w->text) : ESP_OK;
+}
+
+__attribute__((format(printf, 3, 4)))
+static void support_printf(httpd_req_t *req, SupportWork *w, const char *fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(w->text, sizeof(w->text), fmt, args);
+    va_end(args);
+    support_send(req, w);
+}
+
+static void support_tasks(httpd_req_t *req, SupportWork *w)
+{
+    const UBaseType_t room = uxTaskGetNumberOfTasks() + 4;
+    auto *tasks = static_cast<TaskStatus_t *>(malloc(room * sizeof(TaskStatus_t)));
+    if (!tasks) return;
+    const UBaseType_t n = uxTaskGetSystemState(tasks, room, NULL);
+    support_printf(req, w, "\n== Tasks (name, priority, lowest free stack in bytes) ==\n");
+    for (UBaseType_t i = 0; i < n; i++) {
+        support_printf(req, w, "%-16s %2u %6lu\n", tasks[i].pcTaskName,
+                       (unsigned)tasks[i].uxCurrentPriority,
+                       (unsigned long)tasks[i].usStackHighWaterMark);
+    }
+    free(tasks);
+}
+
+/* Sent line by line, so that a secret is never split between two chunks. */
+static esp_err_t support_log(httpd_req_t *req, SupportWork *w)
+{
+    uint32_t pos = support_log_begin();
+    size_t have = 0, got;
+    esp_err_t err = ESP_OK;
+    do {
+        got = support_log_read(&pos, w->text + have, sizeof(w->text) - 1 - have);
+        for (size_t i = have; i < have + got; i++) {
+            const unsigned char c = w->text[i];
+            if ((c < 0x20 && c != '\n' && c != '\t') || c == 0x7f) w->text[i] = '.';
+        }
+        have += got;
+        size_t send = have;
+        while (got > 0 && send > 0 && w->text[send - 1] != '\n') send--;
+        if (send == 0) send = have;     /* no line end in a full buffer */
+        char rest[sizeof(w->text)];
+        const size_t n_rest = have - send;
+        memcpy(rest, w->text + send, n_rest);
+        w->text[send] = '\0';
+        err = support_send(req, w);
+        memcpy(w->text, rest, n_rest);
+        have = n_rest;
+    } while (got > 0 && err == ESP_OK);
+    return err;
+}
+
+static esp_err_t handle_support(httpd_req_t *req)
+{
+    if (!check_auth(req)) return ESP_OK;
+
+    auto *w = static_cast<SupportWork *>(calloc(1, sizeof(SupportWork)));
+    if (!w) {
+        httpd_resp_set_status(req, "500 Internal Server Error");
+        return httpd_resp_sendstr(req, "{\"error\":\"out of memory\"}");
+    }
+    read_cfg("mqtt_url", w->mqtt_url, sizeof(w->mqtt_url), CONFIG_BATEAR_MQTT_BROKER_URL);
+    read_cfg("mqtt_pass", w->mqtt_pass, sizeof(w->mqtt_pass), CONFIG_BATEAR_MQTT_PASS);
+
+    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"batear-support.txt\"");
+
+    const esp_app_desc_t *app = esp_app_get_description();
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    char now[24];
+    ntp_time_format(now, sizeof(now));
+    support_printf(req, w,
+        "Batear support file. Passwords and tokens are masked; IP addresses are not.\n"
+        "\n== Device ==\n"
+        "version      %s (%s %s, IDF %s, %s)\n"
+        "time         %s (NTP %s)\n"
+        "uptime       %lld s\n"
+        "last reset   %s\n",
+        app->version, app->date, app->time, app->idf_ver, running ? running->label : "?",
+        now, ntp_time_is_synced() ? "synced" : "NOT synced",
+        (long long)(esp_timer_get_time() / 1000000LL),
+        reset_reason_name(esp_reset_reason()));
+
+    support_printf(req, w,
+        "\n== Memory (free / lowest ever / largest block, bytes) ==\n"
+        "internal     %u / %u / %u\n"
+        "PSRAM        %u / %u / %u\n",
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+        (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+        (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM),
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+
+    support_printf(req, w, "\n== Settings ==\nmqtt_url     %s\nmqtt_pass    %s\nhttp_token   %s\n",
+        w->mqtt_url, w->mqtt_pass[0] ? "set" : "empty",
+        !s_auth_token[0] ? "empty" :
+        strcmp(s_auth_token, CONFIG_BATEAR_HTTP_AUTH_TOKEN) == 0 ? "DEFAULT (public, please change it)" : "set");
+    static const char *const KEYS[][2] = {
+        { "device_id",  CONFIG_BATEAR_WIRED_DEVICE_ID },
+        { "eth_ip",     CONFIG_BATEAR_ETH_STATIC_IP },
+        { "eth_gw",     CONFIG_BATEAR_ETH_GATEWAY },
+        { "eth_mask",   CONFIG_BATEAR_ETH_NETMASK },
+        { "eth_dns",    CONFIG_BATEAR_ETH_DNS },
+        { "ntp_server", CONFIG_BATEAR_TF_NTP_SERVER },
+    };
+    for (const auto &k : KEYS) {
+        read_cfg(k[0], w->value, sizeof(w->value), k[1]);
+        support_printf(req, w, "%-12s %s\n", k[0], w->value[0] ? w->value : "(automatic)");
+    }
+
+    HttpDroneStatus_t st;
+    get_status_snapshot(&st);
+    TfRecorderStats tf;
+    tf_recorder_get_stats(&tf);
+    support_printf(req, w,
+        "\n== Detection ==\n"
+        "alarm        %s (last event at %lld s, confidence %.3f, %u dB)\n"
+        "\n== SD card ==\n"
+        "mounted      %s, recording %s\n"
+        "files        %u, %u MiB used, %u of %u MiB free\n"
+        "drops        %u\n"
+        "last file    %s\n",
+        st.drone_detected ? "yes" : "no", (long long)st.timestamp, (double)st.confidence, (unsigned)st.rms_db,
+        tf.mounted ? "yes" : "no", tf.recording ? "yes" : "no",
+        (unsigned)tf.files, (unsigned)tf.used_mb, (unsigned)tf.free_mb, (unsigned)tf.total_mb,
+        (unsigned)tf.drops, tf.last_file[0] ? tf.last_file : "-");
+
+    support_tasks(req, w);
+    support_printf(req, w, "\n== Log (oldest first; the number in brackets is ms since boot) ==\n");
+    esp_err_t err = support_log(req, w);
+    free(w);
+    return err == ESP_OK ? httpd_resp_send_chunk(req, NULL, 0) : ESP_FAIL;
+}
+#endif /* CONFIG_BATEAR_ROLE_WIRED_DETECTOR */
 
 /* ================================================================
  * GET /api/recordings — list WAV files
@@ -586,6 +774,11 @@ void http_api_start(void)
     config.server_port = CONFIG_BATEAR_HTTP_PORT;
     config.lru_purge_enable = true;
     config.max_uri_handlers = 12;
+    /* The default 4 KB overflows at the end of an OTA upload, when the image is
+     * verified and logged from deep inside handle_ota(), and then no later OTA
+     * can succeed. CI (test/host/check_stack.py) fails the build if the
+     * worst-case path does not fit. */
+    config.stack_size = 8192;
     /* OTA uploads can be large; increase timeout */
     config.recv_wait_timeout = 30;
     config.send_wait_timeout = 30;
@@ -644,6 +837,11 @@ void http_api_start(void)
         .uri = "/api/recordings/*", .method = HTTP_DELETE,
         .handler = handle_recording_delete, .user_ctx = NULL
     };
+    static const httpd_uri_t uri_support = {
+        .uri = "/api/support", .method = HTTP_GET,
+        .handler = handle_support, .user_ctx = NULL
+    };
+    httpd_register_uri_handler(server, &uri_support);
     httpd_register_uri_handler(server, &uri_rec_list);
     httpd_register_uri_handler(server, &uri_rec_get);
     httpd_register_uri_handler(server, &uri_rec_del);
