@@ -775,7 +775,9 @@ void http_api_start(void)
     config.lru_purge_enable = true;
     config.max_uri_handlers = 12;
     /* The default 4 KB overflows at the end of an OTA upload, when the image is
-     * verified and logged from deep inside handle_ota(). */
+     * verified and logged from deep inside handle_ota(), and then no later OTA
+     * can succeed. CI (test/host/check_stack.py) fails the build if the
+     * worst-case path does not fit. */
     config.stack_size = 8192;
     /* OTA uploads can be large; increase timeout */
     config.recv_wait_timeout = 30;

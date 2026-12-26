@@ -105,7 +105,7 @@ batear/
 │   ├── node_caps.c/.h          # [node]     runtime capabilities (mic / rx / bridge)
 │   ├── lora_radio.cpp/.h       # [node]     owns the SX1262: TX own events (heartbeat jittered), RX → node_rx
 │   ├── eth_mqtt_task.cpp/.h    # [wired]    W5500 Ethernet + MQTT + HA Discovery
-│   ├── http_api.cpp/.h         # [wired]    REST API + OTA (GET info/status/recordings, POST ota/config/reboot, DELETE recordings)
+│   ├── http_api.cpp/.h         # [wired]    REST API + OTA (GET info/status/recordings, POST ota/config/reboot, DELETE recordings); its task stack is checked by test/host/check_stack.py in CI
 │   ├── tf_recorder.c/.h        # [wired]    microSD WAV capture (ALARM auto + BOOT push-to-talk manual + always-on)
 │   ├── support_log.c/.h        # [wired]    recent log kept in PSRAM across restarts, for GET /api/support (host test: test/host/test_support_log.c)
 │   ├── manual_capture.c/.h     # [wired]    BOOT (GPIO 0) push-to-talk handler
