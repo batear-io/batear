@@ -102,16 +102,50 @@ def main():
         on_path.discard(f)
         return frames.get(f, 0) + best[0], (f,) + best[1]
 
-    depth, chain = deepest('httpd_thread')
-    if not any(f in handlers for f in chain):
-        # A handler is always the deepest part; if none is on the path, the
-        # call graph is broken and the number would mean nothing.
-        sys.exit('check_stack: the deepest path does not reach a request handler')
-    need = depth + RESERVE + MARGIN
-    print(f'HTTP task stack {stack} B, deepest path {depth} B, '
-          f'+{RESERVE} B interrupt reserve +{MARGIN} B margin = {need} B')
-    for f in chain:
-        print(f'  {frames.get(f, 0):5d}  {f}')
+    def deepest_to(target):
+        """The deepest chain of frames from httpd_thread down to target (excluded)."""
+        best, stack_ = None, [('httpd_thread', iter(sorted(calls.get('httpd_thread', ()))))]
+        path, seen = ['httpd_thread'], {'httpd_thread'}
+        while stack_:
+            f, it = stack_[-1]
+            c = next(it, None)
+            if c is None:
+                stack_.pop(); seen.discard(path.pop()); continue
+            if c == target:
+                d = sum(frames.get(x, 0) for x in path)
+                if best is None or d > best[0]:
+                    best = (d, tuple(path))
+                continue
+            if c in seen or EXCLUDE.match(c) or len(path) > 12 or not c.startswith(('httpd', 'cb_', 'read_', 'parse')):
+                continue
+            seen.add(c); path.append(c); stack_.append((c, iter(sorted(calls.get(c, ())))))
+        return best and best[1]
+
+    ota = next((f for f in handlers if 'handle_ota' in f), None)
+    if ota is None:
+        sys.exit('check_stack: OTA handler not found')
+
+    def show(title, root, prefix=()):
+        depth, chain = deepest(root)
+        chain = tuple(prefix) + chain
+        depth += sum(frames.get(f, 0) for f in prefix)
+        need = depth + RESERVE + MARGIN
+        print(f'{title}: {depth} B +{RESERVE} B interrupt reserve +{MARGIN} B margin '
+              f'= {need} B of {stack} B')
+        for f in chain:
+            print(f'  {frames.get(f, 0):5d}  {f}')
+        return need
+
+    # The path into the OTA handler, found the same way, so it can be shown on
+    # its own: it is the one that matters most, and a broken call graph that
+    # cannot reach it would make the overall number meaningless.
+    on_path.add(ota)
+    path_to = deepest_to(ota)
+    on_path.discard(ota)
+    if path_to is None:
+        sys.exit('check_stack: no call path from the HTTP task to the OTA handler')
+    need = max(show('Deepest path in the HTTP task', 'httpd_thread'),
+               show('Deepest path through OTA', ota, path_to))
     if need > stack:
         sys.exit(f'FAIL: the HTTP task needs {need} B but has {stack} B')
     print('OK')

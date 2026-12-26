@@ -85,12 +85,9 @@ static const char *TAG = "support";
 
 /* ESP-IDF tunes the PSRAM timing at every boot by writing 64 bytes to its very
  * start, which is where this section begins. Leave that part unused. */
-static EXT_RAM_NOINIT_ATTR struct {
-    // cppcheck-suppress unusedStructMember ; padding, never read
-    uint8_t     unused[1024];
-    SupportRing ring;
-} s_mem;
-#define s_ring s_mem.ring
+#define SKIP 1024
+static EXT_RAM_NOINIT_ATTR uint8_t s_mem[SKIP + sizeof(SupportRing)] __attribute__((aligned(4)));
+#define s_ring (*(SupportRing *)&s_mem[SKIP])
 
 static portMUX_TYPE   s_lock = portMUX_INITIALIZER_UNLOCKED;
 static vprintf_like_t s_console;
