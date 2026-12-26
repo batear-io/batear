@@ -85,7 +85,7 @@ Many T-ETH-Lite S3 boards have **no USB port**, so the first install (and any re
 
 1. Wire a **3.3 V** USB-to-serial adapter to the board's serial pins: adapter TX → board RX, adapter RX → board TX, GND → GND. Check the pin labels on your board's silkscreen. If the board is powered over PoE, leave the adapter's 3.3 V/5 V pin unconnected.
 2. Hold **BOOT**, press and release **RST**, then release BOOT to enter download mode.
-3. Flash with the [Web Flasher](flasher/index.html) (pick the adapter's serial port) or `idf.py -p <port> flash`.
+3. Flash with the [Web Flasher](https://docs.batear.io/flasher/) (pick the adapter's serial port) or `idf.py -p <port> flash`.
 
 After that, update over the network with `POST /api/ota`. If an update ever leaves the board unable to accept OTA, the cable is the only way back, so test a new build's OTA on a board you can reach before rolling it out to boards on a pole or a roof.
 
