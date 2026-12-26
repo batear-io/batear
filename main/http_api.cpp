@@ -553,11 +553,13 @@ static esp_err_t handle_recording_delete(httpd_req_t *req)
         httpd_resp_sendstr(req, "{\"error\":\"invalid filename\"}");
         return ESP_OK;
     }
-    if (unlink(path) != 0) {
+    struct stat st = {};
+    if (stat(path, &st) != 0 || unlink(path) != 0) {
         httpd_resp_set_status(req, "404 Not Found");
         httpd_resp_sendstr(req, "{\"error\":\"unlink failed\"}");
         return ESP_OK;
     }
+    tf_recorder_note_deleted((uint32_t)st.st_size);
     httpd_resp_set_type(req, "application/json");
     char resp[128];
     snprintf(resp, sizeof(resp), "{\"status\":\"ok\",\"deleted\":\"%s\"}", name);

@@ -439,7 +439,7 @@ Recordings are listed, streamed, and deleted over HTTP. See [REST API → Record
 
 ### Storage management
 
-When total recordings size exceeds `BATEAR_TF_MAX_MB`, the oldest WAV is deleted before a new one is opened (FIFO). Disk space is also reported on `batear/nodes/<id>/status` as `tf_used_mb`, `tf_free_mb`, `last_recording`, exposed via HA Discovery as diagnostic sensors.
+When total recordings size exceeds `BATEAR_TF_MAX_MB`, the oldest WAVs are deleted (FIFO) once the current recording is closed, down to 5% below the limit. Disk space is also reported on `batear/nodes/<id>/status` as `tf_used_mb`, `tf_free_mb`, `last_recording`, exposed via HA Discovery as diagnostic sensors.
 
 ### Hot-plug and failure handling
 
