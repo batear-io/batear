@@ -2,17 +2,22 @@
 """Train the drone classifier and write main/drone_model.h.
 
     pip install -r training/requirements.txt
-    python training/train_detector.py <batear-datasets> <ESC-50>          # cross-validate only
-    python training/train_detector.py <batear-datasets> <ESC-50> --write  # also write the model
+    python training/fetch_public.py <public>
+    python training/train_detector.py <batear-datasets> <ESC-50> <public>          # cross-validate only
+    python training/train_detector.py <batear-datasets> <ESC-50> <public> --write  # also write the model
 
-Drone audio comes from batear-datasets, other sounds from ESC-50. Only ESC-50
-clips licensed CC0 or CC-BY are used for training (see its LICENSE file); the
-CC-BY-NC and Sampling+ clips are only used for testing. Synthetic steady tones
-(beeps, hum) are added as negatives because ESC-50 has almost none.
+Drone audio comes from batear-datasets and three public sets (see README.md),
+other sounds from ESC-50. Only ESC-50 clips licensed CC0 or CC-BY are used for
+training (see its LICENSE file); the CC-BY-NC and Sampling+ clips are only used
+for testing. Synthetic steady tones (beeps, hum) are added as negatives because
+ESC-50 has almost none.
 
-Cross-validation holds out whole recording sources (site, microphone, drone)
-together with whole ESC-50 sound classes, so scores are for unseen conditions.
-Results are pooled over several random splits of the classes.
+Each set was recorded with one microphone at a few sites, and a network happily
+learns those instead of drones. So most training clips are altered: shifted in
+pitch, and mixed with coloured noise or with background recorded at another site.
+
+Cross-validation holds out whole recording sources (site, drone) together with
+whole ESC-50 sound classes, so scores are for unseen conditions.
 features() must stay in step with main/harmonic_detector.c, except that the
 firmware also learns and subtracts unmoving tones over minutes; that has little
 effect on 10 s clips and is not modelled here (test/host/replay_dataset.py runs it).
@@ -20,10 +25,15 @@ effect on 10 s clips and is not modelled here (test/host/replay_dataset.py runs 
 import argparse
 import collections
 import csv
+import json
+import os
 import re
 import warnings
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")  # one process per model instead
 
 import numpy as np
 import soundfile as sf
@@ -34,8 +44,11 @@ ROOT = Path(__file__).resolve().parents[1]
 RATE, N, BINS = 16000, 2048, 1025
 CHUNK = 10 * RATE
 EDGES = [13, 17, 22, 29, 37, 49, 64, 83, 109, 142, 185, 242, 315, 412, 537, 706, 922]
+WIDE = [13, 49, 109, 185, 315, 900]     # bands for the density of tones
+COMB = 17                               # column of the harmonic comb score
 WINDOW, LOGIT_ALPHA = 24, 0.16
-SEEDS, HIDDEN, SPLITS = 3, 8, 5
+SEEDS, HIDDEN, SPLITS, FOLDS = 3, 16, 2, 6
+ON, ESC_ALARMS = 0.5, 0.08              # alarm threshold, and the share of ESC-50 clips it lets through
 RMS_MIN = 0.0004
 # Recorded without photos, so labelled "no drone", but one was probably airborne.
 UNSURE = {"072650", "072800", "072910", "073830", "073940", "074200"}
@@ -57,7 +70,7 @@ def running_mean(a):
 
 
 def features(x):
-    """Per-frame inputs of the network, and the harmonic comb score."""
+    """Per-frame inputs of the network."""
     x = x[: len(x) // N * N].reshape(-1, N) * np.hanning(N)
     db = 10 * np.log10(np.abs(np.fft.rfft(x, axis=1)) ** 2 + 1e-14)
     c = np.cumsum(np.pad(db, ((0, 0), (1, 0))), axis=1)
@@ -69,14 +82,14 @@ def features(x):
     wide = spread(level)
     zero = np.zeros((1, BINS))
     lasting = np.minimum(level, np.minimum(np.vstack([zero, wide[:-1]]), np.vstack([zero, zero, wide[:-2]])[: len(wide)]))
-    raw = np.column_stack([lasting[:, a:b].max(axis=1) for a, b in zip(EDGES, EDGES[1:])]
-                          + [(lasting[:, 20:900] > 4).sum(axis=1) / 10])
-    out = running_mean(raw)
-
     m, h = np.arange(39, 231)[:, None], np.arange(1, 9)
     gap = np.where(h < 8, 2 * h + 1, 2 * h - 1)
     comb = (wide[:, (m * h + 1) // 2] - wide[:, (m * gap + 2) // 4]).mean(axis=2).max(axis=1)
-    return out.astype("f4"), comb.astype("f4")
+    tones = lasting > 4
+    raw = np.column_stack([lasting[:, a:b].max(axis=1) for a, b in zip(EDGES, EDGES[1:])]
+                          + [tones[:, 20:900].sum(axis=1) / 10, np.maximum(comb, 0)]
+                          + [tones[:, a:b].mean(axis=1) * 50 for a, b in zip(WIDE, WIDE[1:])])
+    return running_mean(raw).astype("f4")
 
 
 # --- data -----------------------------------------------------------------
@@ -87,16 +100,56 @@ def read(path):
     return soxr.resample(x, sr, RATE) if sr != RATE else x
 
 
+def pitch(x, r):
+    return soxr.resample(x, RATE, RATE / np.exp(r.uniform(np.log(0.65), np.log(1.6))))
+
+
+def coloured_noise(r, slope):
+    freq = np.maximum(np.fft.rfftfreq(CHUNK, 1 / RATE), 30)
+    x = np.fft.irfft(np.fft.rfft(r.randn(CHUNK)) * freq ** -slope, CHUNK)
+    return x / x.std()
+
+
+def alter(x, r, backgrounds):
+    """Pitch shift and noise, or background from another site: (samples, site or None)."""
+    if backgrounds is None:
+        x = np.resize(pitch(x, r), CHUNK)
+        return x + coloured_noise(r, r.uniform(0, 1.3)) * max(x.std(), 1e-4) * 10 ** (-r.uniform(-12, 18) / 20), None
+    x = np.resize(pitch(x, r) if r.rand() < 0.7 else x, CHUNK)
+    site = sorted(backgrounds)[r.randint(len(backgrounds))]
+    start = r.randint(len(backgrounds[site]) - CHUNK)
+    n = backgrounds[site][start: start + CHUNK]
+    return x + n * (x.std() + 1e-5) / (n.std() + 1e-6) * 10 ** (-r.uniform(-9, 20) / 20), site
+
+
+def share(backgrounds):
+    global BACKGROUNDS
+    BACKGROUNDS = backgrounds
+
+
 def load(job):
-    kind, path, meta = job
-    x = read(path)
-    if kind == "esc":  # drop zero padding, then repeat to 10 s
+    """Features of a recording in 10 s clips: as is, and altered meta["alter"] = (noise, mixed) times."""
+    path, meta = job
+    if meta["src"] == "itu":  # 1 s pieces that overlap by half
+        x = np.concatenate([read(p)[0 if i == 0 else RATE // 2:] for i, p in enumerate(path)])
+        if len(path) == 1:
+            x = np.resize(np.concatenate([x, x[::-1]]), CHUNK)
+    else:
+        x = read(path)
+    if meta["src"] == "esc":  # drop zero padding, then repeat to 10 s
         nz = np.flatnonzero(np.abs(x) > 1e-4)
         if len(nz) < 1600:
             return []
-        return [dict(meta, x=features(np.resize(x[nz[0]: nz[-1] + 1], CHUNK)))]
-    parts = [x[i: i + CHUNK] for i in range(0, len(x) - CHUNK // 2, CHUNK)]
-    return [dict(meta, x=features(np.resize(p, CHUNK))) for p in parts] + [dict(meta, whole=True, x=features(x))]
+        x = x[nz[0]: nz[-1] + 1]
+    r = np.random.RandomState(zlib.crc32(str(path if isinstance(path, Path) else path[0]).encode()))
+    out = []
+    for i in range(0, max(1, len(x) - CHUNK // 2), CHUNK) if meta["src"] != "esc" else [0]:
+        out.append(dict(meta, x=features(np.resize(x[i: i + CHUNK], CHUNK)), altered=0))
+        for kind, count in enumerate(meta["alter"], 1):
+            for _ in range(count):
+                y, site = alter(x[i: i + int(1.7 * CHUNK)], r, BACKGROUNDS if kind == 2 else None)
+                out.append(dict(meta, x=features(y), altered=kind, site=site))
+    return out
 
 
 def pure_tones(seed):
@@ -113,10 +166,10 @@ def pure_tones(seed):
         g = f * (r.uniform(1.1, 3) if i else 1)
         if g < 7500:
             x = x + on * 0.01 * 10 ** (r.uniform(-15, 20) / 20) * np.sin(2 * np.pi * g * t + r.uniform(0, 6))
-    return dict(kind="tone", group=f"tone{seed % 4}", x=features(x))
+    return dict(src="tone", kind="tone", group=f"tone{seed % 4}", x=features(x), altered=0)
 
 
-def jobs(dataset, esc):
+def own_jobs(dataset):
     dist = {r["wav_file"]: r for r in csv.DictReader(open(dataset / "metadata/audio_drone_distance_20260428.csv"))}
     base = dataset / "field-tests"
     for f in sorted(base.rglob("*")):
@@ -135,37 +188,78 @@ def jobs(dataset, esc):
             fold = 0
         elif "FPV/5" in rel or "bat-overlap" in rel or "rural/2023" in rel:
             fold = 1
-        yield "field", f, dict(kind=kind, group=group, fold=[fold] * SPLITS, train=True)
+        train = kind in ("drone", "ambient")
+        yield f, dict(src="own", kind=kind, group=group, fold=[fold] * SPLITS, train=train, alter=(3, 4) if train else (0, 0))
+
+
+def esc_jobs(esc):
     lic = dict(re.findall(r"^- \[(.+?)\.ogg\].*\[(.+?)\]\s*$", (esc / "LICENSE").read_text(), re.M))
     rows = list(csv.DictReader(open(esc / "meta/esc50.csv")))
     names = sorted({r["category"] for r in rows})
-    order = [np.random.RandomState(s).permutation(len(names)) % 3 for s in range(SPLITS)]
+    order = [np.random.RandomState(s).permutation(len(names)) % FOLDS for s in range(SPLITS)]
     for r in rows:
         free = lic.get("-".join(r["filename"].split("-")[:3])) in ("CC0", "CC-BY")
-        yield "esc", esc / "audio" / r["filename"], dict(
-            kind="esc", group=r["category"], fold=[int(o[names.index(r["category"])]) for o in order], train=free)
+        yield esc / "audio" / r["filename"], dict(
+            src="esc", kind="esc", group=r["category"], fold=[int(o[names.index(r["category"])]) for o in order],
+            train=free, alter=(2, 2) if free else (0, 0))
+
+
+def public_jobs(root):
+    """Folds 3-5: the other scene (Flip, ITU), or other models (Kielce), stay in training."""
+    for r in csv.DictReader(open(root / "flip/recordings.csv", encoding="utf-8-sig")):
+        f, scene = root / f"flip/{r['recording_id']}.wav", r["scene_type"]
+        quiet = any(w in scene for w in ("quiet", "wind", "insect", "fan", "bus", "real_b"))
+        kind, group = "ambient", "Flip set: " + scene
+        if r["has_uav"] == "true":
+            kind, group = "drone", f"DJI Flip {scene[:5]} {float(r['horizontal_distance_m']):02.0f} m"
+        elif r["data_origin"] == "controlled_replay":
+            kind = "replay"
+        yield f, dict(src="flip", kind=kind, group=group, fold=[3 if quiet else 4] * SPLITS, train=True, alter=(1, 2))
+    for f in sorted((root / "kielce").glob("*.wav")):
+        model = f.stem.split("_")[2]
+        fold = 4 if model in ("mavic2pro", "mavic2zoom", "phantom4", "s900", "y6") else 5
+        yield f, dict(src="kielce", kind="drone", group="Kielce " + model, fold=[fold] * SPLITS, train=True, alter=(2, 4))
+    flights, pieces = collections.defaultdict(list), []
+    for p in json.load(open(root / "itu/groups.json"))["segments"]:
+        half = int(re.sub(r"\D", "", str(p["group"]))) % 2
+        if p["label"] == "drone":
+            flights[p["group"], half].append(root / "itu" / p["file"])
+        pieces.append((p["label"], half, root / "itu" / p["file"]))
+    for (_, half), files in flights.items():
+        yield tuple(sorted(files)), dict(src="itu", kind="drone", group="ITU flights", fold=[3 + half] * SPLITS, train=True, alter=(2, 4))
+    # The background comes only as separate 1 s pieces; give drones in the same form too.
+    drone = [p for p in pieces if p[0] == "drone"][::4]
+    for label, half, f in drone + [p for p in pieces if p[0] != "drone"]:
+        kind = "drone" if label == "drone" else "ambient"
+        yield (f,), dict(src="itu", kind=kind, group=f"ITU 1 s {kind}", fold=[3 + half] * SPLITS, train=True, alter=(0, 0))
 
 
 # --- model ----------------------------------------------------------------
 
+# Sets with many groups or clips of one drone would otherwise dominate.
+WEIGHT = {"flip": 0.35, "kielce": 0.6, "itu": 2}
+ALTERED = (1, 0.3, 1)       # weight of clips as recorded, with noise, mixed
+
+
 def fit(clips):
-    groups = collections.Counter(c["group"] for c in clips)
+    warnings.filterwarnings("ignore")  # max_iter is reached on purpose
+    groups = collections.Counter((c["group"], c["altered"]) for c in clips)
     X, y, w = [], [], []
     for c in clips:
-        f, comb = c["x"]
-        f = f[WINDOW::4]
+        f = c["x"][WINDOW::4]
         drone = c["kind"] == "drone"
-        if drone:  # folders are labelled, not moments: keep frames with an audible comb
-            f = f[running_mean(comb[:, None])[WINDOW::4, 0] > 5.5]
+        if drone:  # recordings are labelled, not moments: keep frames with an audible comb
+            f = f[f[:, COMB] > (5.5 if c["src"] == "own" and not c["altered"] else 6.2)]
         if len(f):
+            k = WEIGHT.get(c["src"], 1) if drone else {"ambient": 2, "replay": 0.5}.get(c["kind"], 1)
             X.append(f)
             y += [drone] * len(f)
-            w += [(2 if c["kind"] == "ambient" else 1) / len(f) / groups[c["group"]]] * len(f)
+            w += [k * ALTERED[c["altered"]] / len(f) / groups[c["group"], c["altered"]]] * len(f)
     X, y, w = np.vstack(X), np.array(y), np.array(w)
     w[y] *= w[~y].sum() / w[y].sum()
     mu, sd = X.mean(axis=0), X.std(axis=0) + 1e-6
-    pick = np.random.RandomState(0).choice(len(y), 40000, p=w / w.sum())
-    nets = [MLPClassifier((HIDDEN,), alpha=3.0, max_iter=25, batch_size=256, random_state=s)
+    pick = np.random.RandomState(0).choice(len(y), 80000, p=w / w.sum())
+    nets = [MLPClassifier((HIDDEN,), alpha=0.3, max_iter=25, batch_size=256, random_state=s)
             .fit(((X - mu) / sd)[pick], y[pick]) for s in range(SEEDS)]
     # Average of the nets' logits, folded into one network on raw features.
     W1 = np.vstack([(n.coefs_[0] / sd[:, None]).T for n in nets])
@@ -184,44 +278,18 @@ def scores(model, f):
     return out
 
 
-def alarms(s, on, off, hold=8):
-    active, n, below, total = False, 0, 0, 0
-    for v in s:
-        if not active and v >= on:
-            active, below, n = True, 0, n + 1
-        elif active:
-            below = below + 1 if v < off else 0
-            active = below < hold
-        total += active
-    return n, total / len(s)
-
-
-def report(clips, on, off):
-    part = [c for c in clips if not c.get("whole")]
-    peak = {id(c): c["s"].max() for c in part}
-    sel = lambda f: np.array([peak[id(c)] for c in part if f(c)])
-    esc, drone, amb = (sel(lambda c, k=k: c["kind"] == k) for k in ("esc", "drone", "ambient"))
-    print("\n10 s clips, held-out sources and sound classes\nESC-50 alarms | drone clips found | field ambient alarms | threshold")
-    for fa in (0.156, 0.10, 0.05, 0.03, 0.01):
-        t = np.quantile(esc, 1 - fa)
-        print(f"{100 * fa:12.1f}% | {100 * (drone > t).mean():16.0f}% | {100 * (amb > t).mean():19.1f}% | {t:.2f}")
-    print(f"\nat threshold {on}: ESC {100 * (esc >= on).mean():.1f}% "
-          f"(non-training licence only: {100 * (sel(lambda c: c['kind'] == 'esc' and not c['train']) >= on).mean():.1f}%), "
-          f"drone {100 * (drone >= on).mean():.0f}%, ambient {100 * (amb >= on).mean():.1f}%")
-    by = collections.defaultdict(list)
-    for c in part:
-        if c["kind"] == "esc":
-            by[c["group"]].append(peak[id(c)] >= on)
-    print("most triggered:", ", ".join(f"{k} {100 * np.mean(v):.0f}%" for k, v in sorted(by.items(), key=lambda i: -np.mean(i[1]))[:12]))
-    print("\nwhole recordings               files  with alarm  alarms/h  active  hours")
+def report(clips):
     by = collections.defaultdict(list)
     for c in clips:
-        if c.get("whole"):
-            by[c["kind"], c["group"]].append((*alarms(c["s"], on, off), len(c["s"]) * N / RATE / 3600))
+        by[c["kind"], c["group"]].append(c["s"].max() >= ON)
+    print("\n10 s clips that alarm, held-out sources and sound classes")
     for (k, g), v in sorted(by.items()):
-        h = sum(r[2] for r in v)
-        print(f"{k:8s}{g:22s} {len(v) // SPLITS:5d} {sum(r[0] > 0 for r in v) / SPLITS:11.1f} {sum(r[0] for r in v) / h:9.1f} "
-              f"{100 * sum(r[1] * r[2] for r in v) / h:6.1f}% {h / SPLITS:6.2f}")
+        if k != "esc":
+            print(f"{k:8s}{g:36s}{len(v) // SPLITS:5d} clips {100 * np.mean(v):5.0f}%")
+    field = [x for (k, g), v in by.items() if k == "ambient" and "1 s" not in g for x in v]
+    print(f"\nall field background {100 * np.mean(field):.1f}%")
+    esc = sorted(((np.mean(v), g) for (k, g), v in by.items() if k == "esc"), reverse=True)
+    print("ESC-50 most triggered:", ", ".join(f"{g} {100 * v:.0f}%" for v, g in esc[:14]))
 
 
 def write(model, path):
@@ -234,8 +302,12 @@ def write(model, path):
 #define DM_INPUTS  {W1.shape[1]}
 #define DM_HIDDEN  {W1.shape[0]}
 
+#define DM_WIDE    {len(WIDE) - 1}
+
 /* FFT bin edges of the bands: band i is [i], [i + 1) */
 static const short DM_EDGES[DM_BANDS + 1] = {{ {", ".join(map(str, EDGES))} }};
+/* Same for the wide bands in which tones are counted */
+static const short DM_WIDE_EDGES[DM_WIDE + 1] = {{ {", ".join(map(str, WIDE))} }};
 
 /* Hidden layer weights, one row of DM_INPUTS per hidden unit. */
 static const float DM_W1[DM_HIDDEN * DM_INPUTS] = {{
@@ -255,24 +327,32 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dataset", type=Path)
     ap.add_argument("esc50", type=Path)
-    ap.add_argument("--on", type=float, default=0.5)
-    ap.add_argument("--off", type=float, default=-0.5)
+    ap.add_argument("public", type=Path)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
-    warnings.filterwarnings("ignore")  # max_iter is reached on purpose
-
-    with ProcessPoolExecutor(8) as ex:
-        clips = [c for r in ex.map(load, jobs(args.dataset, args.esc50), chunksize=8) for c in r]
-        tones = list(ex.map(pure_tones, range(300), chunksize=10))
-        usable = [c for c in clips if c["train"] and not c.get("whole") and c["kind"] in ("drone", "ambient", "esc")]
-        sets = [[c for c in usable if c["fold"][s] != f] for s in range(SPLITS) for f in range(3)] + [usable]
-        models = list(ex.map(fit, [s + tones[:200] for s in sets]))
-    report([dict(c, s=scores(models[3 * s + c["fold"][s]], c["x"][0])) for s in range(SPLITS) for c in clips],
-           args.on, args.off)
-    hit = [scores(m, c["x"][0]).max() >= args.on for m in models[:-1] for c in tones[200:]]
+    jobs = list(own_jobs(args.dataset)) + list(esc_jobs(args.esc50)) + list(public_jobs(args.public))
+    sites = collections.defaultdict(list)
+    for path, m in jobs:
+        if m["kind"] == "ambient" and m["src"] in ("own", "flip"):
+            sites[m["fold"][0]].append(read(path))
+    sites = {k: np.concatenate(v).astype("f4") for k, v in sites.items()}
+    with ProcessPoolExecutor(6, initializer=share, initargs=(sites,)) as ex:
+        clips = [c for r in ex.map(load, jobs, chunksize=8) for c in r]
+        tones = list(ex.map(pure_tones, range(240), chunksize=10))
+        usable = [c for c in clips if c["train"]]
+        # A held-out site must not come back as mixed-in background.
+        sets = [[c for c in usable if c["fold"][s] != f and not (c["altered"] == 2 and c["site"] == f)]
+                for s in range(SPLITS) for f in range(FOLDS)] + [usable]
+        models = list(ex.map(fit, [s + tones[:160] for s in sets]))
+    tested = [dict(c, s=scores(models[FOLDS * s + c["fold"][s]], c["x"])) for s in range(SPLITS) for c in clips if not c["altered"]]
+    # Put the alarm threshold where the wanted share of unseen everyday sounds passes.
+    shift = ON - np.quantile([c["s"].max() for c in tested if c["kind"] == "esc"], 1 - ESC_ALARMS)
+    report([dict(c, s=c["s"] + shift) for c in tested])
+    hit = [scores(m, c["x"]).max() + shift >= ON for m in models[:-1] for c in tones[160:]]
     print(f"\nunseen synthetic tones that alarm: {100 * np.mean(hit):.1f}%")
     if args.write:
-        write(models[-1], ROOT / "main/drone_model.h")
+        W1, b1, W2, b2 = models[-1]
+        write((W1, b1, W2, b2 + shift), ROOT / "main/drone_model.h")
         print("\nwrote main/drone_model.h (trained on all folds)")
 
 

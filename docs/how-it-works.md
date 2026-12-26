@@ -14,15 +14,15 @@ The spectrum is converted to dB and the local average (~400 Hz wide) is subtract
 
 ### Steady Background
 
-Tones that never change (fans, transformers, electrical interference) are learned and subtracted. For the first 30 s after power-on the detector only learns and never alarms; after that it adapts over about a minute. Drone tones drift, so most of their energy stays. Learning slows down during an alarm so that a drone in flight is not learned away. A loud machine that starts nearby can still raise an alarm, which clears by itself within about 5 minutes. A drone that is already hovering at power-on, or a faint and very steady one, can be learned too.
+Tones that never change (fans, transformers, electrical interference) are learned and subtracted. For the first 30 s after power-on the detector only learns and never alarms; after that it adapts over about a minute. A machine sits in the same FFT bin all the time, while the pitch of rotors wanders, so only the level that a bin holds most of the time is subtracted. Learning slows down during an alarm so that a drone in flight is not learned away. A loud machine that starts nearby can still raise an alarm, which clears by itself within about 5 minutes. A drone that is already hovering at power-on, or a faint and very steady one, can be learned too.
 
 ### Persistent Tones
 
-Only tones that stay within one FFT bin for three frames in a row are kept. The strongest one in each of 16 frequency bands (100 Hz – 7.2 kHz) is averaged over ~3 s. Rotors hold their tones; voices, animals and knocks mostly don't.
+Only tones that stay within one FFT bin for three frames in a row are kept. The strongest one in each of 16 frequency bands (100 Hz – 7.2 kHz) is averaged over ~3 s, together with how many such tones there are and how well they fit one harmonic series. Rotors hold their tones; voices, animals and knocks mostly don't.
 
 ### Classifier
 
-A very small neural network (17 inputs, 24 hidden units, ~460 weights) turns these values into a score from −6 to +6. It is trained on [batear-datasets](https://github.com/batear-io/batear-datasets) and on everyday sounds from ESC-50. See [Calibration](calibration.md#retraining) to retrain it.
+A very small neural network (23 inputs, 48 hidden units, ~1,200 weights) turns these values into a score from −6 to +6. It is trained on [batear-datasets](https://github.com/batear-io/batear-datasets), three public drone recording sets and everyday sounds from ESC-50. See [Calibration](calibration.md#retraining) to retrain it.
 
 ### Hysteresis
 
@@ -30,7 +30,7 @@ The score is smoothed over ~1 s. The alarm is raised at +0.5 and cleared after ~
 
 ### Known Limits
 
-Steady machines (vacuum cleaners, engines, chainsaws), loud insects and some steady pure tones can still trigger an alarm. Small drones beyond ~80 m are usually missed.
+Steady machines (vacuum cleaners, engines, chainsaws), loud insects and some steady pure tones can still trigger an alarm. Range depends on the drone and the surroundings. In replayed recordings that the network was not trained on, a quiet DJI Flip was mostly found up to 20–30 m in a quiet place but only up to about 10 m next to a road, and a Mini 4 Pro or Mavic Pro was mostly found within 80 m and missed beyond. Models unlike those in the training data may be missed at any distance.
 
 ### ESP-DSP Accelerated
 

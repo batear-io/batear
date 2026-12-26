@@ -34,7 +34,7 @@ extern "C" {
 #endif
 
 #define HD_WINDOW           24      /* frames averaged before scoring (~3 s) */
-#define HD_INPUTS           17
+#define HD_INPUTS           23
 
 typedef struct {
     float history[HD_WINDOW][HD_INPUTS];
