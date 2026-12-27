@@ -10,7 +10,6 @@ If you have a micro drone, a soldering iron, and some free time, we would love y
 
 - Real-world threshold calibration per drone type
 - Noise filtering improvements
-- ML-based detection (ESP-NN / TFLite Micro)
 - Real-world mesh testing (relay placement, multi-gateway setups)
 - Battery/solar power optimizations
 
@@ -23,15 +22,12 @@ If you have a micro drone, a soldering iron, and some free time, we would love y
 
 See the [Build & Flash](https://docs.batear.io/build-flash/) guide to set up your development environment.
 
-## 📊 Datasets & Benchmarking
+## Share Recordings
 
-To ensure the reliability of our DSP pipeline, we maintain a dedicated repository for high-fidelity acoustic samples:
+The detector learns from recordings, so new places and drone models make it better. Drones help most, and so do everyday sounds that could fool it: traffic, sirens, tools, wind.
 
-👉 **[batear-io/batear-datasets](https://github.com/batear-io/batear-datasets)**
+**[Share a recording](https://www.batear.io/upload/)**. A phone recording is fine, and you need no account. We listen to every recording before it is published.
 
-This repository contains:
-* **Real-world Flight Data:** Recordings from various drone models (e.g., DJI Mavic series).
-* **Interference Profiles:** Bio-acoustic signals (bats, birds) and environmental noise for stress-testing SNR thresholds.
-* **DSP Tools:** Python scripts for resampling and spectrogram visualization.
+## Dataset
 
-**Contribute your data:** If you have successfully captured drone or bat activity using Batear, please consider contributing your `.wav` files to our datasets repo via Git LFS.
+All published recordings are in **[batear-io/drone-audio](https://huggingface.co/datasets/batear-io/drone-audio)** on Hugging Face. You can play them in the browser or [download everything as a zip](https://huggingface.co/datasets/batear-io/drone-audio/resolve/main/drone-audio.zip). To train the detector on them, see [Calibration](calibration.md#retraining).

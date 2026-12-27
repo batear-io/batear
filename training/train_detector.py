@@ -3,10 +3,10 @@
 
     pip install -r training/requirements.txt
     python training/fetch_public.py <public>
-    python training/train_detector.py <batear-datasets> <ESC-50> <public>          # cross-validate only
-    python training/train_detector.py <batear-datasets> <ESC-50> <public> --write  # also write the model
+    python training/train_detector.py <drone-audio> <ESC-50> <public>          # cross-validate only
+    python training/train_detector.py <drone-audio> <ESC-50> <public> --write  # also write the model
 
-Drone audio comes from batear-datasets and three public sets (see README.md),
+Drone audio comes from batear-io/drone-audio on Hugging Face and three public sets (see README.md),
 other sounds from ESC-50. Only ESC-50 clips licensed CC0 or CC-BY are used for
 training (see its LICENSE file); the CC-BY-NC and Sampling+ clips are only used
 for testing. Synthetic steady tones (beeps, hum) are added as negatives because
@@ -47,7 +47,9 @@ EDGES = [13, 17, 22, 29, 37, 49, 64, 83, 109, 142, 185, 242, 315, 412, 537, 706,
 WIDE = [13, 49, 109, 185, 315, 900]     # bands for the density of tones
 COMB = 17                               # column of the harmonic comb score
 WINDOW, LOGIT_ALPHA = 24, 0.16
-SEEDS, HIDDEN, SPLITS, FOLDS = 3, 16, 2, 6
+SEEDS, HIDDEN, SPLITS, FOLDS = 3, 32, 2, 6
+NEVER_HELD_OUT = 99         # fold of recordings that come from a single place
+MARGIN = 0.4                # extra score an alarm needs, traded for fewer false alarms
 ON, ESC_ALARMS = 0.5, 0.08              # alarm threshold, and the share of ESC-50 clips it lets through
 RMS_MIN = 0.0004
 # Recorded without photos, so labelled "no drone", but one was probably airborne.
@@ -136,6 +138,8 @@ def load(job):
             x = np.resize(np.concatenate([x, x[::-1]]), CHUNK)
     else:
         x = read(path)
+        if meta["src"] == "everyday":
+            x = x[:20 * RATE]
     if meta["src"] == "esc":  # drop zero padding, then repeat to 10 s
         nz = np.flatnonzero(np.abs(x) > 1e-4)
         if len(nz) < 1600:
@@ -186,6 +190,8 @@ def own_jobs(dataset):
             kind = "far" if d > 450 else kind
         if "FPV/4" in rel or "FPV/7" in rel or "fireworks" in rel:
             fold = 0
+        elif "balcony" in rel:
+            fold, group = NEVER_HELD_OUT, "balcony " + f.name[:6]
         elif "FPV/5" in rel or "bat-overlap" in rel or "rural/2023" in rel:
             fold = 1
         train = kind in ("drone", "ambient")
@@ -202,6 +208,30 @@ def esc_jobs(esc):
         yield esc / "audio" / r["filename"], dict(
             src="esc", kind="esc", group=r["category"], fold=[int(o[names.index(r["category"])]) for o in order],
             train=free, alter=(2, 2) if free else (0, 0))
+
+
+def everyday_jobs(root):
+    """Vehicles, sirens, speech, music and machines by many people; a person is in one fold only."""
+    for r in csv.DictReader(open(ROOT / "training/everyday_sounds.csv")):
+        fold = zlib.crc32(r["uploader"].encode()) % FOLDS
+        yield root / "everyday" / f"{r['id']}.flac", dict(
+            src="everyday", kind="ambient", group=f"everyday {r['group']}", fold=[fold] * SPLITS, train=True, alter=(1, 1))
+
+
+def room_clips(path):
+    """Clips from a long recording without drones, logged by a device as detector inputs.
+
+    path: npz with F (frames, inputs) and dev, the score the device gave each frame.
+    """
+    d = np.load(path)
+    F, score = d["F"].astype("f4"), np.nan_to_num(d["dev"], nan=-6)
+    size, out = 102, []
+    for i in range(1000, len(F) - size, 78):
+        near = score[max(0, i - 40): i + size + 40].max()
+        level = "hard" if near > -0.5 else "busy" if score[i: i + size].max() > -2 else "calm"
+        out.append(dict(src="room", kind="ambient", group=f"room {level}", fold=[NEVER_HELD_OUT] * SPLITS,
+                        train=True, altered=0, x=F[i: i + size]))
+    return out
 
 
 def public_jobs(root):
@@ -237,7 +267,10 @@ def public_jobs(root):
 # --- model ----------------------------------------------------------------
 
 # Sets with many groups or clips of one drone would otherwise dominate.
-WEIGHT = {"flip": 0.35, "kielce": 0.6, "itu": 2}
+WEIGHT = {"flip": 0.7, "kielce": 0.6, "itu": 2}
+# Start of the group name: weight. One place must not outweigh sounds from many places,
+# and moments that came close to an alarm teach the most.
+BACKGROUND_WEIGHT = {"balcony": 0.4, "everyday": 0.5, "room hard": 3}
 ALTERED = (1, 0.3, 1)       # weight of clips as recorded, with noise, mixed
 
 
@@ -252,6 +285,8 @@ def fit(clips):
             f = f[f[:, COMB] > (5.5 if c["src"] == "own" and not c["altered"] else 6.2)]
         if len(f):
             k = WEIGHT.get(c["src"], 1) if drone else {"ambient": 2, "replay": 0.5}.get(c["kind"], 1)
+            if not drone:
+                k *= next((v for g, v in BACKGROUND_WEIGHT.items() if c["group"].startswith(g)), 1)
             X.append(f)
             y += [drone] * len(f)
             w += [k * ALTERED[c["altered"]] / len(f) / groups[c["group"], c["altered"]]] * len(f)
@@ -259,7 +294,7 @@ def fit(clips):
     w[y] *= w[~y].sum() / w[y].sum()
     mu, sd = X.mean(axis=0), X.std(axis=0) + 1e-6
     pick = np.random.RandomState(0).choice(len(y), 80000, p=w / w.sum())
-    nets = [MLPClassifier((HIDDEN,), alpha=0.3, max_iter=25, batch_size=256, random_state=s)
+    nets = [MLPClassifier((HIDDEN,), alpha=0.1, max_iter=25, batch_size=256, random_state=s)
             .fit(((X - mu) / sd)[pick], y[pick]) for s in range(SEEDS)]
     # Average of the nets' logits, folded into one network on raw features.
     W1 = np.vstack([(n.coefs_[0] / sd[:, None]).T for n in nets])
@@ -328,25 +363,29 @@ def main():
     ap.add_argument("dataset", type=Path)
     ap.add_argument("esc50", type=Path)
     ap.add_argument("public", type=Path)
+    ap.add_argument("--room", type=Path, help="long device recording without drones, see room_clips()")
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
-    jobs = list(own_jobs(args.dataset)) + list(esc_jobs(args.esc50)) + list(public_jobs(args.public))
+    jobs = list(own_jobs(args.dataset)) + list(esc_jobs(args.esc50)) + list(public_jobs(args.public)) + list(everyday_jobs(args.public))
     sites = collections.defaultdict(list)
     for path, m in jobs:
         if m["kind"] == "ambient" and m["src"] in ("own", "flip"):
-            sites[m["fold"][0]].append(read(path))
+            if m["fold"][0] < FOLDS or zlib.crc32(path.name.encode()) % 2:  # half of the balcony is plenty
+                sites[m["fold"][0]].append(read(path))
     sites = {k: np.concatenate(v).astype("f4") for k, v in sites.items()}
     with ProcessPoolExecutor(6, initializer=share, initargs=(sites,)) as ex:
         clips = [c for r in ex.map(load, jobs, chunksize=8) for c in r]
         tones = list(ex.map(pure_tones, range(240), chunksize=10))
+        if args.room:
+            clips += room_clips(args.room)
         usable = [c for c in clips if c["train"]]
         # A held-out site must not come back as mixed-in background.
         sets = [[c for c in usable if c["fold"][s] != f and not (c["altered"] == 2 and c["site"] == f)]
                 for s in range(SPLITS) for f in range(FOLDS)] + [usable]
         models = list(ex.map(fit, [s + tones[:160] for s in sets]))
-    tested = [dict(c, s=scores(models[FOLDS * s + c["fold"][s]], c["x"])) for s in range(SPLITS) for c in clips if not c["altered"]]
+    tested = [dict(c, s=scores(models[FOLDS * s + c["fold"][s]], c["x"])) for s in range(SPLITS) for c in clips if not c["altered"] and c["fold"][s] < FOLDS]
     # Put the alarm threshold where the wanted share of unseen everyday sounds passes.
-    shift = ON - np.quantile([c["s"].max() for c in tested if c["kind"] == "esc"], 1 - ESC_ALARMS)
+    shift = ON - np.quantile([c["s"].max() for c in tested if c["kind"] == "esc"], 1 - ESC_ALARMS) - MARGIN
     report([dict(c, s=c["s"] + shift) for c in tested])
     hit = [scores(m, c["x"]).max() + shift >= ON for m in models[:-1] for c in tones[160:]]
     print(f"\nunseen synthetic tones that alarm: {100 * np.mean(hit):.1f}%")

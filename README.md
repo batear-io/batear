@@ -29,7 +29,7 @@ Flash firmware directly from your browser — no toolchain needed:
 
 **[Open Web Flasher](https://docs.batear.io/flasher/)**
 
-> Requires Chrome or Edge on desktop. Connect a Heltec V3/V4 (Detector, Relay or Gateway) or a LILYGO T-ETH-Lite S3 (Wired Detector) via USB-C and click Install.
+> Requires Chrome or Edge on desktop. Connect a Heltec V3/V4 (Detector, Relay or Gateway) via USB-C and click Install. The LILYGO T-ETH-Lite S3 (Wired Detector) has no USB port on many boards: connect a 3.3 V USB-to-serial adapter to its serial pins instead (see [Hardware](https://docs.batear.io/hardware/)). After the first install, update it over the network with `POST /api/ota`.
 
 ---
 
@@ -92,6 +92,12 @@ Stop checking serial monitors. Batear brings drone detection directly to your da
 
 ---
 
+## 🎙️ Share a Recording
+
+Recordings from new places and drone models make Batear better at telling drones from other sounds. **[Share yours at batear.io/upload](https://www.batear.io/upload/)**: a phone recording is fine, and you need no account.
+
+---
+
 ## 📖 Documentation
 
 Full documentation is available at **[batear.io](https://docs.batear.io)**.
@@ -104,6 +110,7 @@ Full documentation is available at **[batear.io](https://docs.batear.io)**.
 | [**Configuration**](https://docs.batear.io/configuration/) | Encryption keys, frequencies, MQTT, device IDs |
 | [**How It Works**](https://docs.batear.io/how-it-works/) | FFT + on-device classifier |
 | [**Calibration**](https://docs.batear.io/calibration/) | Tuning detection thresholds |
+| [**Dataset**](https://huggingface.co/datasets/batear-io/drone-audio) | Listen to and download the recordings |
 | [**Adding a Board**](https://docs.batear.io/adding-boards/) | Porting to new hardware |
 
 ---

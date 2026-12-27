@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Download the public drone recordings used for training (all CC BY 4.0).
+"""Download the public recordings used for training.
 
     python training/fetch_public.py <folder>
 
-Creates <folder>/flip, /kielce and /itu (~1 GB). The Zenodo archives are over
+Creates <folder>/flip, /kielce and /itu (drones, CC BY 4.0) and /everyday (other
+sounds, listed in everyday_sounds.csv), ~1.5 GB. The Zenodo archives are over
 30 GB, so only the needed files are read out of the remote zips: one of the 16
 microphones, and one recording per drone position. Audio is stored as 16 kHz
 mono. Run it again to resume; Zenodo limits request rates, so it takes a while.
 """
+import csv
 import io
 import json
 import re
@@ -22,6 +24,7 @@ import soxr
 
 FLIP = "https://zenodo.org/api/records/23613504"
 KIELCE = "https://zenodo.org/api/records/15190811"
+FSD = "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main"
 ITU = "https://huggingface.co/datasets/imm61/itu-aris-lab-acoustic-drone-dataset"
 
 
@@ -108,10 +111,24 @@ def itu(out):
     snapshot_download(ITU.split("datasets/")[1], repo_type="dataset", local_dir=out)
 
 
+def everyday(out):
+    out.mkdir(parents=True, exist_ok=True)
+    for r in csv.DictReader(open(Path(__file__).parent / "everyday_sounds.csv")):
+        path = out / f"{r['id']}.flac"
+        if path.exists():
+            continue
+        x, rate = sf.read(io.BytesIO(get(f"{FSD}/clips/{r['split']}/{r['id']}.wav")[0]), dtype="float32", always_2d=True)
+        tmp = path.with_suffix(".tmp")
+        sf.write(tmp, soxr.resample(x.mean(axis=1), rate, 16000), 16000, format="FLAC", subtype="PCM_16")
+        tmp.rename(path)
+        time.sleep(0.12)  # Hugging Face allows 3,000 files in 5 minutes
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     root = Path(sys.argv[1])
     itu(root / "itu")
+    everyday(root / "everyday")
     flip(root / "flip")
     kielce(root / "kielce")

@@ -22,7 +22,7 @@ Only tones that stay within one FFT bin for three frames in a row are kept. The 
 
 ### Classifier
 
-A very small neural network (23 inputs, 48 hidden units, ~1,200 weights) turns these values into a score from −6 to +6. It is trained on [batear-datasets](https://github.com/batear-io/batear-datasets), three public drone recording sets and everyday sounds from ESC-50. See [Calibration](calibration.md#retraining) to retrain it.
+A very small neural network (23 inputs, 96 hidden units, ~2,400 weights) turns these values into a score from −6 to +6. It is trained on [our recordings](https://huggingface.co/datasets/batear-io/drone-audio), three public drone recording sets and everyday sounds from FSD50K and ESC-50. See [Calibration](calibration.md#retraining) to retrain it.
 
 ### Hysteresis
 
