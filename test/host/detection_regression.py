@@ -9,7 +9,7 @@ each one through main/harmonic_detector.c with the firmware's settings, after
 45 s of rural background, so start-up and background learning run as they do
 on a device.
 
-The limits sit just below what v3.2.1 reaches. The model was trained on some of
+The limits sit just below what the current model reaches. The model was trained on some of
 these recordings, so this catches regressions and does not measure accuracy.
 After a deliberate trade-off or a better model, update LIMITS in the same PR.
 """
@@ -30,7 +30,7 @@ LEAD_IN_FRAMES = 352  # 45 s
 
 # group: (files with an alarm, % of time in alarm). Minimum for drones, maximum for background.
 DRONES = {"DJI <80 m": (12, 32), "FPV 4in": (5, 70), "FPV 5in": (10, 56), "FPV 7in": (7, 30)}
-BACKGROUND = {"fireworks": (0, 0), "rural": (0, 0), "balcony": (8, 3)}
+BACKGROUND = {"fireworks": (0, 0), "rural": (0, 0), "balcony": (4, 1)}
 
 
 def fetch(cache, path):
