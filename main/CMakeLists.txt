@@ -18,7 +18,7 @@ endif()
 
 if(CONFIG_BATEAR_ROLE_WIRED_DETECTOR)
     list(APPEND SRCS "audio_task.c" "audio_processor.c" "harmonic_detector.c" "eth_mqtt_task.cpp" "http_api.cpp"
-                     "tf_recorder.c" "manual_capture.c" "ntp_time.c")
+                     "tf_recorder.c" "manual_capture.c" "ntp_time.c" "support_log.c")
 endif()
 
 set(PRIV_DEPS
@@ -40,6 +40,7 @@ set(PRIV_DEPS
     app_update
     esp_app_format
     esp_http_server
+    esp_mm
     # TF recorder deps (Wired Detector). Listed unconditionally because IDF's
     # initial dependency-graph expansion of idf_component_register doesn't
     # have CONFIG_X defined yet. The linker GCs unused symbols when the

@@ -28,6 +28,11 @@ jobs:
           gcc $CFLAGS -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c -lm -o test_hd
           ./test_hd
 
+      - name: support_log.c
+        run: |
+          gcc $CFLAGS -Imain test/host/test_support_log.c main/support_log.c -o test_sl
+          ./test_sl
+
   detection:
     name: Detection regression
     runs-on: ubuntu-latest

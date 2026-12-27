@@ -111,6 +111,7 @@ batear/
 │   ├── eth_mqtt_task.cpp/.h    # [wired] W5500 Ethernet + MQTT + HA Discovery
 │   ├── http_api.cpp/.h         # [wired] REST API + OTA
 │   ├── tf_recorder.c/.h        # [wired] microSD WAV capture
+│   ├── support_log.c/.h        # [wired] recent log kept in PSRAM for GET /api/support (host-testable)
 │   └── idf_component.yml       # RadioLib + ESP-DSP + W5500 dependencies
 └── test/host/                  # host unit tests (run in CI)
 ```

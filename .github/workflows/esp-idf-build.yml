@@ -61,6 +61,14 @@ jobs:
           echo "free: ${free:-not found} B, required: ${{ matrix.min_free_ram }} B"
           [ "${free:-0}" -ge ${{ matrix.min_free_ram }} ]
 
+      # The HTTP task runs OTA; if it overflows there, the board can only be
+      # recovered over a cable. Fails when the worst-case path does not fit.
+      - name: Check HTTP task stack
+        if: matrix.role == 'wired_detector'
+        run: |
+          . $IDF_PATH/export.sh
+          python3 test/host/check_stack.py build/batear.elf
+
       - name: Merge binary
         run: |
           . $IDF_PATH/export.sh

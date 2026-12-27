@@ -4,6 +4,7 @@
  * Endpoints (served on CONFIG_BATEAR_HTTP_PORT, default 8080):
  *   GET  /api/info     device metadata
  *   GET  /api/status   current detection state
+ *   GET  /api/support  diagnostics and recent log (text file)
  *   POST /api/ota      firmware upload (OTA)
  *   POST /api/config   update NVS keys (JSON)
  *   POST /api/reboot   restart device
