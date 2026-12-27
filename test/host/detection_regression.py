@@ -4,7 +4,7 @@
     pip install numpy soundfile soxr
     python test/host/detection_regression.py <cache folder>
 
-Downloads the recordings in detection_clips.csv from batear-datasets and plays
+Downloads the recordings in detection_clips.csv from the Batear dataset and plays
 each one through main/harmonic_detector.c with the firmware's settings, after
 45 s of rural background, so start-up and background learning run as they do
 on a device.
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from replay_dataset import RMS_MIN, Detector, build, spectra
 
-DATASET = "https://media.githubusercontent.com/media/batear-io/batear-datasets/4da460d17d365562ef296f928d6b1f530747f5b3/"
+DATASET = "https://huggingface.co/datasets/batear-io/drone-audio/resolve/59b2342c9cecd5ffd03e7ca5f19b5cad0706a8da/"
 LEAD_IN_FRAMES = 352  # 45 s
 
 # group: (files with an alarm, % of time in alarm). Minimum for drones, maximum for background.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Replay batear-datasets recordings through main/harmonic_detector.c.
+"""Replay the dataset's recordings through main/harmonic_detector.c.
 
-    git lfs pull                       # in the batear-datasets checkout
-    pip install numpy soundfile soxr
-    python test/host/replay_dataset.py <path to batear-datasets> [--on 0.5 --off -0.5]
+    pip install numpy soundfile soxr huggingface_hub
+    hf download batear-io/drone-audio --repo-type dataset --local-dir drone-audio --exclude "*.zip"
+    python test/host/replay_dataset.py drone-audio [--on 0.5 --off -0.5]
 
 Prints, per folder, how long the alarm was active and how many alarms were
 raised. The start-up learning period is off because many clips are shorter.

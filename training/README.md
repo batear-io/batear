@@ -1,19 +1,19 @@
 # Training the drone classifier
 
 ```bash
-git clone https://github.com/batear-io/batear-datasets && (cd batear-datasets && git lfs pull)
+pip install -r training/requirements.txt huggingface_hub
+hf download batear-io/drone-audio --repo-type dataset --local-dir drone-audio --exclude "*.zip"
 git clone https://github.com/karolpiczak/ESC-50
-pip install -r training/requirements.txt
 python training/fetch_public.py public                                   # ~1.5 GB, slow: Zenodo limits request rates
-python training/train_detector.py batear-datasets ESC-50 public           # cross-validate
-python training/train_detector.py batear-datasets ESC-50 public --write   # and update main/drone_model.h
+python training/train_detector.py drone-audio ESC-50 public               # cross-validate
+python training/train_detector.py drone-audio ESC-50 public --write       # and update main/drone_model.h
 ```
 
 Read the cross-validated numbers, not results on the training recordings: they come from recording sources and sound classes the model has not seen. They leave out the background learning in the firmware, so also replay recordings through the C code with `test/host/replay_dataset.py`.
 
 ## Data and licences
 
-- Drone and field recordings: [batear-datasets](https://github.com/batear-io/batear-datasets), MIT.
+- Drone and field recordings: [batear-io/drone-audio](https://huggingface.co/datasets/batear-io/drone-audio), MIT.
 - [A 16-Channel Acoustic Dataset for Passive Ground-Based Monitoring of Small Drones](https://zenodo.org/records/23613504) (H. Wang et al.; DJI Flip and background; one of the 16 channels is used), CC BY 4.0.
 - [Dataset of acoustic signals of unmanned aerial vehicles and speech obtained in external environmental conditions](https://zenodo.org/records/15190811) (M. Mięsikowska, Kielce University of Technology; recordings without speech), CC BY 4.0.
 - [ITU ARIS Lab. Acoustic Drone Dataset](https://zenodo.org/records/22682339) (İ. M. Muhacıroğlu, T. Akgül), CC BY 4.0.

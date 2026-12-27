@@ -3,10 +3,10 @@
 
     pip install -r training/requirements.txt
     python training/fetch_public.py <public>
-    python training/train_detector.py <batear-datasets> <ESC-50> <public>          # cross-validate only
-    python training/train_detector.py <batear-datasets> <ESC-50> <public> --write  # also write the model
+    python training/train_detector.py <drone-audio> <ESC-50> <public>          # cross-validate only
+    python training/train_detector.py <drone-audio> <ESC-50> <public> --write  # also write the model
 
-Drone audio comes from batear-datasets and three public sets (see README.md),
+Drone audio comes from batear-io/drone-audio on Hugging Face and three public sets (see README.md),
 other sounds from ESC-50. Only ESC-50 clips licensed CC0 or CC-BY are used for
 training (see its LICENSE file); the CC-BY-NC and Sampling+ clips are only used
 for testing. Synthetic steady tones (beeps, hum) are added as negatives because
