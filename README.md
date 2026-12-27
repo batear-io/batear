@@ -92,6 +92,12 @@ Stop checking serial monitors. Batear brings drone detection directly to your da
 
 ---
 
+## 🎙️ Share a Recording
+
+Recordings from new places and drone models make Batear better at telling drones from other sounds. **[Share yours at batear.io/upload](https://www.batear.io/upload/)**: a phone recording is fine, and you need no account.
+
+---
+
 ## 📖 Documentation
 
 Full documentation is available at **[batear.io](https://docs.batear.io)**.
@@ -104,6 +110,7 @@ Full documentation is available at **[batear.io](https://docs.batear.io)**.
 | [**Configuration**](https://docs.batear.io/configuration/) | Encryption keys, frequencies, MQTT, device IDs |
 | [**How It Works**](https://docs.batear.io/how-it-works/) | FFT + on-device classifier |
 | [**Calibration**](https://docs.batear.io/calibration/) | Tuning detection thresholds |
+| [**Dataset**](https://huggingface.co/datasets/batear-io/drone-audio) | Listen to and download the recordings |
 | [**Adding a Board**](https://docs.batear.io/adding-boards/) | Porting to new hardware |
 
 ---

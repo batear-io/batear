@@ -3,285 +3,137 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#061114">
   <title>Batear — Web Flasher</title>
   <meta name="description" content="Flash Batear acoustic drone detection firmware to your ESP32-S3 directly from the browser. Zero install required.">
   <link rel="icon" type="image/png" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&display=swap">
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
   <script type="module" src="nvs_gen.js"></script>
   <style>
-    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    :root{
-      --bg:#ffffff;--surface:#f6f8fa;--card:#f0f2f5;--border:#d1d9e0;
-      --text:#1f2328;--text-muted:#656d76;--accent:#d35400;--accent-dim:#b94800;
-      --blue:#0969da;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;
-      --radius:8px;--font-mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
-    }
-    html{scroll-behavior:smooth}
-    body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;line-height:1.6;min-height:100vh}
-    a{color:var(--blue);text-decoration:none}
-    a:hover{text-decoration:underline}
+:root{color-scheme:dark;--deep:#061114;--sea:#0a262c;--glow:#62c2de;--ice:#eefafa;--mist:#a5c0c4;--line:rgba(98,194,222,.24);--edge:rgba(165,192,196,.5);--bad:#ffb4a2}
+*,::before,::after{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--deep);color:var(--ice);font:17px/1.6 Onest,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+/* The installer's dialog is a light one */
+ewt-install-dialog{color:#1b1c1d;color-scheme:light}
+a{color:inherit;text-underline-offset:4px}h1,h2,h3,p{margin:0}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--glow);outline-offset:3px;border-radius:4px}
+h1{font-size:clamp(42px,6.2vw,88px);font-weight:500;line-height:1.02;letter-spacing:-.035em;text-wrap:balance}
+h2{font-size:clamp(28px,3vw,42px);font-weight:500;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+h3{font-size:21px;font-weight:500;line-height:1.35}
+code{font:.92em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;color:var(--glow)}
+.wrap{width:min(1240px,100% - 40px);margin-inline:auto}
+header{position:absolute;inset:0 0 auto;z-index:2}header .wrap{display:flex;align-items:center;height:88px;gap:32px}
+.logo{display:flex;align-items:center;gap:12px;margin-right:auto;font-size:21px;font-weight:600;text-decoration:none}
+.logo img{width:34px;height:34px;filter:brightness(0) invert(1)}
+nav{display:flex;gap:30px;font-size:15px}nav a{text-decoration:none;padding-block:10px}nav a:hover{color:var(--glow)}
+.hero{position:relative;overflow:hidden;min-height:min(720px,92svh)}
+.hero>img{position:absolute;left:0;bottom:0;height:48%;width:max(190vw,2100px);max-width:none;object-fit:fill}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--deep) 46%,rgba(6,17,20,.7) 60%,rgba(6,17,20,0) 78%,rgba(6,17,20,0) 86%,var(--deep))}
+.hero>.wrap{position:relative;z-index:1;padding-top:clamp(124px,17svh,168px)}
+.hero p{margin-top:24px;max-width:580px;font-size:19px;color:#cfe3e5}
+#notSupported{display:none;margin-top:20px;color:var(--bad);font-size:19px;max-width:580px}
 
-    .container{max-width:720px;margin:0 auto;padding:0 24px}
+.q{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px clamp(32px,6vw,96px);padding-block:clamp(48px,6vw,84px);border-bottom:1px solid var(--line)}
+.q>div>p{margin-top:12px;color:var(--mist);max-width:26em}
+input,select{font:inherit;color:var(--ice);background:transparent;border:1px solid var(--edge);border-radius:10px;width:100%;min-height:54px;padding:10px 16px}
+input::placeholder{color:#7f9a9f}input:hover,select:hover{border-color:var(--mist)}input:focus,select:focus{outline:0;border-color:var(--glow);box-shadow:0 0 0 1px var(--glow)}
+input.invalid{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+input[type=checkbox]{appearance:none;flex:none;width:26px;height:26px;min-height:0;margin:0;padding:0;border-radius:7px;cursor:pointer;display:grid;place-items:center}
+input[type=checkbox]:checked{background:var(--glow);border-color:var(--glow)}
+input[type=checkbox]:checked::after{content:"";width:7px;height:13px;margin-top:-3px;border:solid var(--deep);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+input[type=checkbox]:disabled{opacity:.6;cursor:default}
+input[type=checkbox]:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+input[type=number]{max-width:150px}#inputAppKey{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px}
+select{appearance:none;padding-right:46px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23eefafa' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 18px center}
+option{color:#061114;background:#fff}
 
-    /* --- Header --- */
-    header{border-bottom:1px solid var(--border);padding:20px 0}
-    .header-inner{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-    .logo{line-height:1}
-    .logo img{height:36px;width:auto}
-    .brand{font-size:20px;font-weight:700;letter-spacing:-.5px}
-    .brand span{color:var(--accent)}
-    .tagline{color:var(--text-muted);font-size:13px;margin-left:auto;font-family:var(--font-mono)}
+.boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.4vw,18px);border:0;margin:0;padding:0}
+.boards label{position:relative;display:block;padding:22px;border:1px solid var(--edge);border-radius:14px;cursor:pointer;transition:background .2s,border-color .2s}
+.boards label:hover{border-color:var(--mist)}.boards input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.boards label:has(:checked){background:var(--glow);border-color:var(--glow);color:var(--deep)}.boards label:has(:focus-visible){outline:2px solid var(--ice);outline-offset:3px}
+.boards b{display:block;font-size:21px;font-weight:500;line-height:1.3}.boards small{display:block;margin-top:6px;font-size:15px;line-height:1.45;color:var(--mist)}.boards label:has(:checked) small{color:#0b2e36}
+.ver{margin-top:32px;max-width:460px}.ver label,.cfg-field>label{display:block;margin-bottom:8px;font-weight:500}
+.hint,.ver p{margin-top:8px;font-size:15px;line-height:1.5;color:var(--mist)}.hint.error{color:var(--bad)}.loading{color:var(--mist);font-weight:400;font-size:15px}
 
-    /* --- Hero --- */
-    .hero{padding:48px 0 32px;text-align:center}
-    .hero h1{font-size:clamp(28px,5vw,40px);font-weight:800;margin-bottom:12px;letter-spacing:-.5px}
-    .hero h1 span{color:var(--accent)}
-    .hero p{color:var(--text-muted);font-size:17px;max-width:600px;margin:0 auto 24px}
+.role-config,.cap-body,.static-ip-fields{display:none}.role-config.active,.static-ip-fields.visible{display:block}.cap.on>.cap-body{display:block}
+.presets{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:28px;color:var(--mist)}
+.btn-sm{min-height:44px;padding:6px 22px;border-radius:99px;border:1px solid rgba(238,250,250,.45);background:none;font-weight:500;color:var(--ice);transition:background .2s}.btn-sm:hover{background:rgba(98,194,222,.16)}
+.cap{border-top:1px solid var(--line)}.cap:last-of-type{border-bottom:1px solid var(--line)}
+.cap-head,.static-ip-toggle{display:flex;gap:18px;align-items:flex-start;cursor:pointer;padding-block:22px}
+.cap-head strong{display:block;font-size:20px;font-weight:500;line-height:1.35}.cap-head small{display:block;margin-top:4px;font-size:16px;line-height:1.5;color:var(--mist)}
+.cap-body{padding:4px 0 32px 44px}.cap-body .static-ip-toggle{padding-block:0}.static-ip-toggle{margin-top:12px}
+.cfg-field{margin-bottom:26px}.cfg-row{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.input-row{display:flex;gap:12px}.input-row .btn-sm{min-height:54px}
+.role-config h3{margin:44px 0 20px;padding-top:32px;border-top:1px solid var(--line)}
+#networkKeySection .cfg-field{margin:0}
+#capWarn{margin-top:22px;color:#ffd9a0}
 
-    /* --- Browser Warning --- */
-    .browser-notice{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto 40px;font-size:14px}
-    .browser-notice svg{flex-shrink:0}
-    .browser-notice strong{color:var(--yellow)}
-
-    /* --- Unsupported --- */
-    .unsupported{display:none;background:#fff5f5;color:var(--red);border:1px solid var(--red);padding:14px 20px;border-radius:var(--radius);text-align:center;font-weight:600;margin-bottom:24px}
-
-    /* --- Version Picker --- */
-    .version-picker{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;max-width:400px;margin:0 auto 32px;display:flex;align-items:center;gap:12px}
-    .version-picker label{font-size:14px;font-weight:600;white-space:nowrap}
-    .version-picker select{flex:1;padding:8px 12px;font-size:14px;font-family:var(--font-mono);border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23656d76' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
-    .version-picker select:focus{outline:2px solid var(--accent);outline-offset:-1px}
-    .version-picker .loading{font-size:13px;color:var(--text-muted);font-family:var(--font-mono)}
-
-    /* --- Role Tabs --- */
-    .role-tabs{display:flex;gap:0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:24px}
-    .role-tab{flex:1;padding:16px 12px;background:var(--surface);border:none;cursor:pointer;text-align:center;font-family:inherit;font-size:14px;color:var(--text-muted);transition:all .15s;border-right:1px solid var(--border);position:relative}
-    .role-tab:last-child{border-right:none}
-    .role-tab:hover{background:var(--card);color:var(--text)}
-    .role-tab.active{background:var(--bg);color:var(--text);font-weight:600}
-    .role-tab.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--accent)}
-    .role-tab .tab-label{display:block;font-weight:inherit;margin-bottom:2px}
-    .role-tab .tab-sub{display:block;font-size:11px;font-family:var(--font-mono);color:var(--text-muted);letter-spacing:.3px}
-
-    /* --- Role Info --- */
-    .role-info{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:24px}
-    .role-info p{color:var(--text-muted);font-size:14px;margin-bottom:12px}
-    .role-info .specs{font-family:var(--font-mono);font-size:12px;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:6px 16px}
-    .role-info .specs span::before{content:'›';color:var(--accent);margin-right:6px}
-    .role-info-panel{display:none}
-    .role-info-panel.active{display:block}
-
-    /* --- Config Panel --- */
-    .config-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:24px}
-    .section-title{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:2px;color:var(--accent);margin-bottom:16px;font-family:var(--font-mono)}
-    .cfg-field{margin-bottom:14px}
-    .cfg-field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px;font-family:var(--font-mono)}
-    .cfg-field .input-row{display:flex;gap:8px}
-    .cfg-field input{flex:1;padding:8px 12px;font-size:14px;font-family:var(--font-mono);border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text)}
-    .cfg-field input:focus{outline:2px solid var(--accent);outline-offset:-1px}
-    .cfg-field input.invalid{border-color:var(--red);background:#fff5f5}
-    .cfg-field .hint{font-size:12px;color:var(--text-muted);margin-top:3px}
-    .cfg-field .hint.error{color:var(--red)}
-    .version-note{font-size:12px;color:var(--text-muted);margin-top:6px}
-    @media (max-width:560px){.role-tabs{flex-wrap:wrap}.role-tab{flex:1 1 50%;border-bottom:1px solid var(--border)}.cfg-row{grid-template-columns:1fr;gap:0}}
-    .presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;font-size:13px;color:var(--text-muted)}
-    .cap{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:12px 14px;margin-bottom:10px}
-    .cap-head{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
-    .cap-head input{accent-color:var(--accent);width:16px;height:16px;margin-top:3px;flex-shrink:0}
-    .cap-head strong{display:block;font-size:14px}
-    .cap-head small{display:block;font-size:12px;color:var(--text-muted)}
-    .cap-head input:disabled + span{opacity:.7}
-    .cap-body{display:none;margin-top:12px;padding-left:26px}
-    .cap.on .cap-body{display:block}
-    .cap-body .cfg-field input:not([type="number"]){width:100%}
-    .cfg-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    .btn-sm{padding:8px 14px;font-size:13px;font-weight:600;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);cursor:pointer;white-space:nowrap;font-family:inherit;transition:all .15s}
-    .btn-sm:hover{border-color:var(--accent);color:var(--accent)}
-    .key-status{font-size:13px;padding:10px 14px;border-radius:6px;margin-top:4px;display:flex;align-items:center;gap:8px}
-    .key-status.provisioned{background:rgba(26,127,55,.08);color:var(--green)}
-    .key-status.default-key{background:rgba(154,103,0,.08);color:var(--yellow)}
-    .role-config{display:none}
-    .role-config.active{display:block}
-    .cfg-field input[type="password"]{letter-spacing:1px}
-    .cfg-divider{border:none;border-top:1px solid var(--border);margin:18px 0}
-
-    /* --- Static IP collapsible --- */
-    .static-ip-toggle{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:14px;cursor:pointer}
-    .static-ip-toggle input{accent-color:var(--accent);width:16px;height:16px}
-    .static-ip-fields{display:none;margin-top:12px}
-    .static-ip-fields.visible{display:block}
-
-    /* --- Install Button --- */
-    .install-section{text-align:center;margin-bottom:48px}
-    .install-section esp-web-install-button{display:inline-block}
-    .install-section esp-web-install-button button{padding:14px 40px;font-size:16px;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:inherit;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--accent);color:#fff;margin:0 auto}
-    .install-section esp-web-install-button button:hover{background:var(--accent-dim)}
-
-    /* --- Section --- */
-    .section{padding:40px 0;border-top:1px solid var(--border)}
-    .section > .section-title{margin-bottom:24px}
-
-    /* --- Connection Guide --- */
-    .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
-    .step{background:var(--card);border-radius:var(--radius);padding:20px;position:relative}
-    .step-num{font-family:var(--font-mono);font-size:32px;font-weight:800;color:var(--accent);opacity:.3;position:absolute;top:12px;right:16px}
-    .step h4{font-size:14px;margin-bottom:6px}
-    .step p{color:var(--text-muted);font-size:13px;line-height:1.5}
-
-    /* --- Spectrogram Preview --- */
-    .spectrogram-placeholder{background:var(--card);border:1px dashed var(--border);border-radius:var(--radius);padding:48px 24px;text-align:center}
-    .spectrogram-placeholder .bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:80px;margin-bottom:16px}
-    .spectrogram-placeholder .bar{width:6px;border-radius:2px;background:var(--accent);opacity:.6;animation:pulse 1.5s ease-in-out infinite alternate}
-    .spectrogram-placeholder .bar:nth-child(1){height:30%;animation-delay:0s}
-    .spectrogram-placeholder .bar:nth-child(2){height:60%;animation-delay:.1s}
-    .spectrogram-placeholder .bar:nth-child(3){height:90%;animation-delay:.2s}
-    .spectrogram-placeholder .bar:nth-child(4){height:45%;animation-delay:.3s}
-    .spectrogram-placeholder .bar:nth-child(5){height:75%;animation-delay:.4s}
-    .spectrogram-placeholder .bar:nth-child(6){height:50%;animation-delay:.5s}
-    .spectrogram-placeholder .bar:nth-child(7){height:85%;animation-delay:.6s}
-    .spectrogram-placeholder .bar:nth-child(8){height:35%;animation-delay:.7s}
-    .spectrogram-placeholder .bar:nth-child(9){height:65%;animation-delay:.8s}
-    .spectrogram-placeholder .bar:nth-child(10){height:40%;animation-delay:.9s}
-    .spectrogram-placeholder .bar:nth-child(11){height:70%;animation-delay:1s}
-    .spectrogram-placeholder .bar:nth-child(12){height:55%;animation-delay:1.1s}
-    @keyframes pulse{from{opacity:.3}to{opacity:.8}}
-    .spectrogram-placeholder p{color:var(--text-muted);font-size:14px}
-    .spectrogram-placeholder a{font-weight:600}
-
-    /* --- Troubleshooting --- */
-    .faq-list{display:grid;gap:12px}
-    .faq{background:var(--card);border-radius:var(--radius);padding:16px 20px}
-    .faq summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;align-items:center;gap:8px}
-    .faq summary::before{content:'+';font-family:var(--font-mono);font-size:18px;color:var(--accent);font-weight:400;width:20px;text-align:center}
-    .faq[open] summary::before{content:'\2212'}
-    .faq .answer{padding-top:12px;color:var(--text-muted);font-size:14px;line-height:1.7}
-    .faq code{background:var(--surface);padding:2px 6px;border-radius:4px;font-family:var(--font-mono);font-size:13px}
-
-    /* --- Footer --- */
-    footer{border-top:1px solid var(--border);padding:24px 0;margin-top:16px}
-    .footer-inner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--text-muted)}
-    .footer-links{display:flex;gap:20px}
-    .footer-links a{color:var(--text-muted);font-size:13px}
-    .footer-links a:hover{color:var(--text)}
+.go{background:var(--sea);padding-block:clamp(56px,7vw,96px)}
+.go .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px 64px;align-items:center}
+.go .key-status{margin-top:14px;color:var(--mist);font-size:18px;max-width:34em}
+#installBtn,.big{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:12px 40px;border-radius:99px;border:0;background:var(--glow);color:var(--deep);font:500 19px Onest,system-ui,sans-serif;cursor:pointer;transition:background .2s}#installBtn:hover{background:#8bd8ee}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,5vw,72px);list-style:none;margin:clamp(36px,5vw,64px) 0 0;padding:0}
+.steps p{margin-top:10px;color:var(--mist)}
+.band{padding-block:clamp(64px,8vw,112px)}
+.faq-list{margin-top:clamp(28px,4vw,48px)}.faq{border-top:1px solid var(--line)}.faq:last-child{border-bottom:1px solid var(--line)}
+summary{display:flex;justify-content:space-between;gap:24px;align-items:center;padding-block:24px;cursor:pointer;list-style:none;font-size:20px;line-height:1.35}summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:10px;height:10px;margin:-5px 6px 0 0;border:solid var(--glow);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}[open]>summary::after{transform:rotate(-135deg);margin-top:5px}
+summary:hover{color:var(--glow)}.answer{max-width:46em;padding-bottom:30px;color:var(--mist)}.answer strong{color:var(--ice);font-weight:500}
+.share .wrap{display:flex;flex-wrap:wrap;gap:28px 64px;align-items:center;justify-content:space-between}.share{background:var(--glow);color:var(--deep)}.share p{margin-top:12px;font-size:18px;max-width:34em}.share .big{background:var(--deep);color:var(--ice);text-decoration:none}.share .big:hover{background:var(--sea)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;padding-block:40px;font-size:15px;color:var(--mist)}footer p{margin-right:auto}footer a{text-decoration:none;padding-block:10px;margin-block:-10px}footer a:hover{color:var(--glow)}
+@media(max-width:860px){
+.q,.go .wrap,.steps{grid-template-columns:minmax(0,1fr)}.boards{grid-template-columns:minmax(0,1fr)}.boards label{padding:16px 20px}.hero{min-height:600px}.hero>img{height:44%}
+nav a:not(.keep){display:none}header .wrap{height:72px}#btnInstall,#installBtn{display:block;width:100%}
+}
+@media(max-width:560px){.cfg-row{grid-template-columns:minmax(0,1fr)}.cap-body{padding-left:0}.input-row:has(#inputAppKey){flex-wrap:wrap}#inputAppKey{font-size:14px;padding-inline:12px}.big{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
   </style>
 </head>
 <body>
 
-  <!-- Header -->
-  <header>
-    <div class="container header-inner">
-      <div class="logo"><img src="icon.png" alt="Batear"></div>
-      <div>
-        <div class="brand">BATEAR <span>Web Flasher</span></div>
-      </div>
-      <div class="tagline">ESP32-S3 &bull; Acoustic Drone Detection</div>
-    </div>
-  </header>
+  <header><div class="wrap">
+    <a class="logo" href="https://www.batear.io/"><img src="icon.png" alt="">Batear</a>
+    <nav><a class="keep" href="https://docs.batear.io">Docs</a><a href="https://www.batear.io/upload/">Share recordings</a><a href="https://github.com/batear-io/batear">GitHub</a></nav>
+  </div></header>
 
-  <main class="container">
-
-    <!-- Hero -->
+  <main>
     <section class="hero">
-      <h1>Flash firmware <span>in 60 seconds</span></h1>
-      <p>No toolchain. No drivers. Connect your ESP32-S3 board over USB (or a USB-to-serial adapter) and flash directly from the browser.</p>
-
-      <!-- Browser check -->
-      <div class="browser-notice">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2L18 17H2L10 2Z" stroke="#9a6700" stroke-width="1.5" fill="none"/><path d="M10 8v4M10 14v.5" stroke="#9a6700" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <span>Requires <strong>Chrome 89+</strong> or <strong>Edge 89+</strong> on desktop &mdash; Web Serial API is not supported in Firefox or Safari.</span>
-      </div>
-
-      <div id="notSupported" class="unsupported">
-        Your browser does not support Web Serial. Please use Chrome or Edge on desktop.
-      </div>
-
-      <!-- Version Picker -->
-      <div class="version-picker">
-        <label for="versionSelect">Version:</label>
-        <select id="versionSelect">
-          <option value="firmware-latest">Latest (main)</option>
-        </select>
-        <span id="versionLoading" class="loading">loading...</span>
-      </div>
-      <div class="hint version-note">
-        v3.0+ (and <em>Latest</em>) LoRa devices can't talk to v2.x devices &mdash;
-        flash every detector, relay and gateway with the same major version.
-      </div>
-      
-      <!-- Board Version Picker (V3/V4) -->
-      <div class="version-picker">
-        <label for="boardSelect">Board Version:</label>
-        <select id="boardSelect">
-          <option value="v3">Heltec V3 (8MB)</option>
-          <option value="v4">Heltec V4 (16MB)</option>
-        </select>
+      <img src="flyby.webp" alt="">
+      <div class="wrap">
+        <h1>Flash a board from your browser</h1>
+        <p>Plug it in, choose what it should do, and install. It takes about a minute. You need Chrome or Edge on a computer.</p>
+        <div id="notSupported">This browser can't reach the USB port. Please open this page in Chrome or Edge on a computer.</div>
       </div>
     </section>
 
-    <!-- Role Tabs -->
-    <div class="role-tabs">
-      <button class="role-tab active" data-role="node">
-        <span class="tab-label">LoRa Node</span>
-        <span class="tab-sub">Detector / Gateway / Relay</span>
-      </button>
-      <button class="role-tab" data-role="wired_detector">
-        <span class="tab-label">Wired Detector</span>
-        <span class="tab-sub">Ethernet + MQTT</span>
-      </button>
-    </div>
-
-    <!-- Role Info -->
-    <div class="role-info">
-      <div class="role-info-panel active" data-role="node">
-        <p>One firmware for every Heltec board in the LoRa network. Tick what this board should do &mdash; detect drones, publish to Home Assistant, relay for other nodes, or any combination &mdash; or start from a preset.</p>
-        <div class="specs">
-          <span>I2S Mic + DSP</span>
-          <span>LoRa (SX1262) + AES-128-GCM</span>
-          <span>Mesh relay</span>
-          <span>MQTT + HA Discovery</span>
-          <span>Heltec WiFi LoRa 32 V3 / V4</span>
-        </div>
-      </div>
-      <div class="role-info-panel" data-role="wired_detector">
-        <p>Captures audio and publishes drone alerts directly over Ethernet to an MQTT broker. No gateway required &mdash; ideal for fixed installations with PoE.</p>
-        <div class="specs">
-          <span>I2S Mic + DSP</span>
-          <span>W5500 Ethernet / PoE</span>
-          <span>MQTT + HA Discovery</span>
-          <span>LILYGO T-ETH-Lite S3</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Config Panel -->
-    <div class="config-panel">
-
-      <!-- LoRa-only: Network Key (Detector + Gateway).
-           Hidden for the Wired Detector role, which does not use the LoRa
-           link or the AES-128 network key. -->
-      <div id="networkKeySection">
-        <div class="section-title">// Network Key</div>
-        <div class="cfg-field">
-          <label>AES-128 Network Key (32 hex chars)</label>
-          <div class="input-row">
-            <input type="text" id="inputAppKey" maxlength="32" placeholder="e.g. A1B2C3D4E5F6071829304A5B6C7D8E9F" spellcheck="false" autocomplete="off">
-            <button class="btn-sm" id="btnGenKey" title="Generate random key">Generate</button>
+    <div class="wrap">
+      <section class="q">
+        <div><h2>Which board do you have?</h2><p>Heltec boards talk to each other over LoRa. The T-ETH-Lite uses a network cable.</p></div>
+        <div>
+          <fieldset class="boards" id="boards" aria-label="Board">
+            <label><input type="radio" name="board" value="v3" checked><b>Heltec V3</b><small>LoRa, 8 MB</small></label>
+            <label><input type="radio" name="board" value="v4"><b>Heltec V4</b><small>LoRa, 16 MB</small></label>
+            <label><input type="radio" name="board" value="wired"><b>LILYGO T-ETH-Lite S3</b><small>Ethernet, PoE</small></label>
+          </fieldset>
+          <div class="ver">
+            <label for="versionSelect">Firmware version <span id="versionLoading" class="loading">loading…</span></label>
+            <select id="versionSelect"><option value="firmware-latest">Latest (main)</option></select>
+            <p id="versionNote">LoRa boards on v3 can't talk to boards on v2. Use the same major version on all of them.</p>
           </div>
-          <div class="hint" id="hintAppKey">Same key must be used on every detector, relay and gateway.</div>
         </div>
-      </div>
+      </section>
 
-      <!-- LoRa node: capabilities -->
-      <div class="role-config active" data-role="node">
-        <hr class="cfg-divider">
-        <div class="section-title">// What should this board do?</div>
-        <div class="presets">
-          Presets:
-          <button class="btn-sm" data-preset="detector">Detector</button>
-          <button class="btn-sm" data-preset="gateway">Gateway</button>
-          <button class="btn-sm" data-preset="relay">Relay</button>
-        </div>
-
+      <section class="q role-panel" data-role="node">
+        <div><h2>What should it do?</h2><p>Tick one or more, or start from a preset.</p></div>
+        <div>
+          <div class="presets">
+            <button type="button" class="btn-sm" data-preset="detector">Detector</button>
+            <button type="button" class="btn-sm" data-preset="gateway">Gateway</button>
+            <button type="button" class="btn-sm" data-preset="relay">Relay</button>
+          </div>
         <div class="cap" id="capMicBox">
           <label class="cap-head">
             <input type="checkbox" id="capMic">
@@ -289,7 +141,7 @@
           </label>
           <div class="cap-body">
             <div class="cfg-field">
-              <label>Device ID (0&ndash;255)</label>
+              <label for="detDeviceId">Device ID (0&ndash;255)</label>
               <div class="input-row">
                 <input type="number" id="detDeviceId" min="0" max="255" step="1" placeholder="1" style="max-width:120px">
               </div>
@@ -306,31 +158,31 @@
           <div class="cap-body">
             <div class="cfg-row">
               <div class="cfg-field">
-                <label>Wi-Fi SSID</label>
+                <label for="gwWifiSsid">Wi-Fi SSID</label>
                 <input type="text" id="gwWifiSsid" placeholder="MyNetwork" spellcheck="false" autocomplete="off">
               </div>
               <div class="cfg-field">
-                <label>Wi-Fi Password</label>
+                <label for="gwWifiPass">Wi-Fi Password</label>
                 <input type="password" id="gwWifiPass" placeholder="••••••••" autocomplete="off">
               </div>
             </div>
             <div class="cfg-field">
-              <label>MQTT Broker URL</label>
+              <label for="gwMqttUrl">MQTT Broker URL</label>
               <input type="text" id="gwMqttUrl" placeholder="mqtt://192.168.1.100:1883" spellcheck="false" autocomplete="off">
               <div class="hint">Use mqtt:// or mqtts:// &mdash; e.g. mqtt://homeassistant.local:1883</div>
             </div>
             <div class="cfg-row">
               <div class="cfg-field">
-                <label>MQTT Username</label>
+                <label for="gwMqttUser">MQTT Username</label>
                 <input type="text" id="gwMqttUser" placeholder="ha_user" spellcheck="false" autocomplete="off">
               </div>
               <div class="cfg-field">
-                <label>MQTT Password</label>
+                <label for="gwMqttPass">MQTT Password</label>
                 <input type="password" id="gwMqttPass" placeholder="••••••••" autocomplete="off">
               </div>
             </div>
             <div class="cfg-field">
-              <label>Gateway ID</label>
+              <label for="gwDeviceId">Gateway ID</label>
               <input type="text" id="gwDeviceId" placeholder="gw01" maxlength="31" spellcheck="false" autocomplete="off">
               <div class="hint">Unique per publishing board &mdash; used for its own topics, e.g. batear/nodes/gw01/status</div>
             </div>
@@ -356,47 +208,60 @@
             </label>
           </div>
         </div>
-        <div class="key-status default-key" id="capWarn" style="display:none"><span></span></div>
-      </div>
+          <div class="key-status default-key" id="capWarn" role="status" style="display:none"><span></span></div>
+        </div>
+      </section>
 
-      <!-- Wired Detector config -->
-      <div class="role-config" data-role="wired_detector">
+      <section class="q role-panel" data-role="node" id="networkKeySection">
+        <div><h2>Network key</h2><p>It encrypts the alarms your boards send each other.</p></div>
+        <div>
         <div class="cfg-field">
-          <label>Detector Device ID (0&ndash;255)</label>
+          <label for="inputAppKey">AES-128 Network Key (32 hex chars)</label>
+          <div class="input-row">
+            <input type="text" id="inputAppKey" maxlength="32" placeholder="A1B2C3D4E5F6071829304A5B6C7D8E9F" spellcheck="false" autocomplete="off">
+            <button class="btn-sm" id="btnGenKey" type="button">Generate</button>
+          </div>
+          <div class="hint" id="hintAppKey">Same key must be used on every detector, relay and gateway.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="q role-panel" data-role="wired_detector" hidden>
+        <div><h2>Connect it to your network</h2><p>It sends alarms straight to your MQTT broker, so it needs no gateway.</p></div>
+        <div class="role-config active">
+        <div class="cfg-field">
+          <label for="wdDeviceId">Detector Device ID (0&ndash;255)</label>
           <div class="input-row">
             <input type="number" id="wdDeviceId" min="0" max="255" step="1" placeholder="1" style="max-width:120px">
           </div>
           <div class="hint">Unique per detector &mdash; included in MQTT status payloads.</div>
         </div>
-        <hr class="cfg-divider">
-        <div class="section-title">// MQTT / Home Assistant</div>
+        <h3>MQTT / Home Assistant</h3>
         <div class="cfg-field">
-          <label>MQTT Broker URL</label>
+          <label for="wdMqttUrl">MQTT Broker URL</label>
           <input type="text" id="wdMqttUrl" placeholder="mqtt://192.168.1.100:1883" spellcheck="false" autocomplete="off">
           <div class="hint">Use mqtt:// or mqtts:// &mdash; e.g. mqtt://homeassistant.local:1883</div>
         </div>
         <div class="cfg-row">
           <div class="cfg-field">
-            <label>MQTT Username</label>
+            <label for="wdMqttUser">MQTT Username</label>
             <input type="text" id="wdMqttUser" placeholder="ha_user" spellcheck="false" autocomplete="off">
           </div>
           <div class="cfg-field">
-            <label>MQTT Password</label>
+            <label for="wdMqttPass">MQTT Password</label>
             <input type="password" id="wdMqttPass" placeholder="••••••••" autocomplete="off">
           </div>
         </div>
         <div class="cfg-field">
-          <label>Wired Device ID</label>
+          <label for="wdWiredId">Wired Device ID</label>
           <input type="text" id="wdWiredId" placeholder="wd01" maxlength="31" spellcheck="false" autocomplete="off">
           <div class="hint">Short identifier for MQTT topics &mdash; e.g. batear/nodes/wd01/status</div>
         </div>
-
-        <hr class="cfg-divider">
-        <div class="section-title">// REST API / OTA</div>
+        <h3>REST API / OTA</h3>
         <div class="cfg-field">
-          <label>HTTP Auth Token</label>
-          <input type="password" id="wdHttpToken" placeholder="(optional — empty = no auth)" autocomplete="off">
-          <div class="hint">Bearer token for POST endpoints (/api/ota, /api/config, /api/reboot). Leave empty to allow unauthenticated access.</div>
+          <label for="wdHttpToken">HTTP Auth Token</label>
+          <input type="password" id="wdHttpToken" placeholder="Choose your own" autocomplete="off">
+          <div class="hint">Needed for updates and settings over the network. Set your own: if you leave it empty, the board uses a default that anyone can look up.</div>
         </div>
 
         <!-- Static IP (optional) -->
@@ -407,90 +272,54 @@
         <div class="static-ip-fields" id="staticIpFields">
           <div class="cfg-row">
             <div class="cfg-field">
-              <label>IP Address</label>
+              <label for="wdEthIp">IP Address</label>
               <input type="text" id="wdEthIp" placeholder="192.168.1.50" spellcheck="false" autocomplete="off">
             </div>
             <div class="cfg-field">
-              <label>Gateway</label>
+              <label for="wdEthGw">Gateway</label>
               <input type="text" id="wdEthGw" placeholder="192.168.1.1" spellcheck="false" autocomplete="off">
             </div>
           </div>
           <div class="cfg-row">
             <div class="cfg-field">
-              <label>Subnet Mask</label>
+              <label for="wdEthMask">Subnet Mask</label>
               <input type="text" id="wdEthMask" placeholder="255.255.255.0" spellcheck="false" autocomplete="off">
             </div>
             <div class="cfg-field">
-              <label>DNS Server</label>
+              <label for="wdEthDns">DNS Server</label>
               <input type="text" id="wdEthDns" placeholder="8.8.8.8" spellcheck="false" autocomplete="off">
               <div class="hint">Optional &mdash; defaults to gateway address</div>
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Status -->
-      <div class="key-status default-key" id="keyStatus">
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2L18 17H2L10 2Z" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M10 8v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <span>No configuration entered &mdash; firmware will use compile-time defaults.</span>
-      </div>
+        </div>
+      </section>
     </div>
 
-    <!-- Install Button -->
-    <div class="install-section">
+    <section class="go"><div class="wrap">
+      <div>
+        <h2>Ready to install</h2>
+        <div class="key-status default-key" id="keyStatus" role="status"><span>No configuration entered. The firmware will use its defaults.</span></div>
+      </div>
       <esp-web-install-button id="btnInstall" manifest="manifest_detector.json">
-        <button slot="activate" id="installBtn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          <span id="installLabel">Install Detector</span>
-        </button>
+        <button slot="activate" id="installBtn"><span id="installLabel">Install Detector</span></button>
+        <span slot="unsupported">Open this page in Chrome or Edge on a computer to install.</span>
       </esp-web-install-button>
-    </div>
+    </div></section>
 
-    <!-- Connection Guide -->
-    <section class="section">
-      <div class="section-title">// Connection Guide</div>
-      <div class="steps">
-        <div class="step">
-          <div class="step-num">01</div>
-          <h4>Connect the board</h4>
-          <p>Plug your <strong>Heltec WiFi LoRa 32 V3 / V4</strong> into your computer using a USB-C data cable (not charge-only). The <strong>LILYGO T-ETH-Lite S3</strong> has no USB port on many boards: wire a 3.3&nbsp;V USB-to-serial adapter to its serial pins (adapter TX to board RX, RX to TX, GND to GND), then hold <strong>BOOT</strong>, press <strong>RST</strong> and release BOOT.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <h4>Choose Role &amp; Configure</h4>
-          <p>Pick <strong>LoRa Node</strong> (Heltec) or <strong>Wired Detector</strong> (LILYGO). For a LoRa node, tick what the board should do or use a preset, fill in the fields that appear, then click <strong>Install</strong>.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <h4>Pick Serial Port</h4>
-          <p>A dialog will appear &mdash; select the serial port for your ESP32-S3 (usually <code>CP2102</code> or <code>USB JTAG</code>, or your USB-to-serial adapter).</p>
-        </div>
-        <div class="step">
-          <div class="step-num">04</div>
-          <h4>Wait &amp; Done</h4>
-          <p>Flashing takes about 30&ndash;60 seconds. The device reboots automatically when complete.</p>
-        </div>
-      </div>
-    </section>
+    <section class="band"><div class="wrap">
+      <h2>How to install</h2>
+      <ol class="steps">
+        <li><h3>Connect the board</h3>
+          <p id="connectNode">Use a USB-C cable that carries data. Some cables only charge.</p>
+          <p id="connectWired" hidden>Many of these boards have no USB port. Wire a 3.3&nbsp;V USB-to-serial adapter to the serial pins: TX to RX, RX to TX, GND to GND. Then hold <strong>BOOT</strong>, press <strong>RST</strong> and release BOOT.</p></li>
+        <li><h3>Choose the serial port</h3><p>Click Install. In the window that opens, pick your board. It is usually called <code>CP2102</code> or <code>USB JTAG</code>, or has your adapter's name.</p></li>
+        <li><h3>Wait for the restart</h3><p>Flashing takes 30 to 60 seconds. The board then restarts by itself.</p></li>
+      </ol>
+    </div></section>
 
-    <!-- Spectrogram Preview -->
-    <section class="section">
-      <div class="section-title">// Sample Detection</div>
-      <div class="spectrogram-placeholder">
-        <div class="bars">
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-        </div>
-        <p>FFT + on-device classifier &mdash; real drone spectrograms available at<br>
-        <a href="https://github.com/batear-io/batear-datasets" target="_blank" rel="noopener">batear-io/batear-datasets</a></p>
-      </div>
-    </section>
-
-    <!-- Troubleshooting -->
-    <section class="section">
-      <div class="section-title">// Troubleshooting</div>
+    <section class="band" style="padding-top:0"><div class="wrap">
+      <h2>Help</h2>
       <div class="faq-list">
         <details class="faq">
           <summary>No serial port appears in the dialog</summary>
@@ -524,12 +353,12 @@
         <details class="faq">
           <summary>How do I configure the wired detector?</summary>
           <div class="answer">
-            Select the <strong>Wired Detector</strong> tab and fill in MQTT broker URL,
+            Choose the <strong>T-ETH-Lite S3</strong> board and fill in MQTT broker URL,
             username, password, and a unique device ID. To assign a static IP instead of DHCP,
             check <strong>Use static IP</strong> and enter the IP, gateway, subnet mask, and
             optional DNS server. These values are written to NVS and applied on boot.
             <br><br>
-            The <strong>Network Key</strong> field is intentionally hidden in this tab &mdash;
+            The <strong>Network Key</strong> field is hidden for this board &mdash;
             the wired detector publishes directly to your MQTT broker over Ethernet, so it
             does not use the AES-128 LoRa key. Use <code>mqtts://</code> + broker TLS if you
             need transport encryption.
@@ -541,7 +370,7 @@
             The wired detector includes a built-in REST API on port <code>8080</code>.
             Upload a new firmware binary with:
             <code>curl -X POST --data-binary @ota_wired_detector.bin http://&lt;ip&gt;:8080/api/ota</code>.
-            If you set an HTTP auth token, add
+            Add your token with
             <code>-H "Authorization: Bearer &lt;token&gt;"</code>.
             The device reboots automatically after a successful upload, and rolls back if the
             new firmware fails to start.
@@ -550,7 +379,7 @@
         <details class="faq">
           <summary>How do I connect the gateway to Home Assistant?</summary>
           <div class="answer">
-            On the <strong>LoRa Node</strong> tab, tick <strong>Publish to Home Assistant</strong>
+            For a Heltec board, tick <strong>Publish to Home Assistant</strong>
             (or use the <em>Gateway</em> preset) and fill in your Wi-Fi credentials and MQTT broker URL
             (e.g. <code>mqtt://192.168.1.100:1883</code>). These are written to NVS and the board
             connects to Wi-Fi &amp; MQTT on boot.
@@ -587,21 +416,15 @@
           </div>
         </details>
       </div>
-    </section>
+    </div></section>
 
+    <section class="share band"><div class="wrap">
+      <div><h2>Help Batear hear better</h2><p>Send us recordings of drones, or of everyday sounds near you. No account needed.</p></div>
+      <a class="big" href="https://www.batear.io/upload/">Share a recording</a>
+    </div></section>
   </main>
 
-  <!-- Footer -->
-  <footer>
-    <div class="container footer-inner">
-      <span>&copy; 2026 Batear &mdash; Open-Source Acoustic Drone Detection</span>
-      <div class="footer-links">
-        <a href="https://github.com/batear-io/batear" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/batear-io/batear/issues" target="_blank" rel="noopener">Issues</a>
-        <a href="https://github.com/batear-io/batear-datasets" target="_blank" rel="noopener">Datasets</a>
-      </div>
-    </div>
-  </footer>
+  <footer><div class="wrap"><p>© 2026 TN666. MIT License.</p><a href="https://github.com/batear-io/batear/issues">Report a problem</a><a href="https://huggingface.co/datasets/batear-io/drone-audio">Dataset</a><a href="https://github.com/batear-io/batear">GitHub</a></div></footer>
 
   <script type="module">
     import { generateNvsImage, generateGatewayNvsImage, generateWiredNvsImage, hexToBytes, generateRandomKey } from "./nvs_gen.js";
@@ -615,6 +438,7 @@
 
     /* ---- Role state ---- */
     let currentRole = "node";
+    let boardVersion = "v3";
 
     /* v3.0+ ships one LoRa node image (the docs deploy publishes it under both
        the detector and gateway names). v2.x had separate detector / gateway
@@ -634,7 +458,6 @@
 
     /* ---- DOM refs ---- */
     const select       = document.getElementById("versionSelect");
-    const boardSelect    = document.getElementById("boardSelect");
     const loading      = document.getElementById("versionLoading");
     const btnInstall   = document.getElementById("btnInstall");
     const installLabel = document.getElementById("installLabel");
@@ -642,7 +465,6 @@
     const btnGen           = document.getElementById("btnGenKey");
     const hintKey          = document.getElementById("hintAppKey");
     const keyStatus        = document.getElementById("keyStatus");
-    const networkKeyPanel  = document.getElementById("networkKeySection");
 
     const detDeviceId  = document.getElementById("detDeviceId");
 
@@ -675,29 +497,18 @@
     const wdEthMask    = document.getElementById("wdEthMask");
     const wdEthDns     = document.getElementById("wdEthDns");
 
-    /* ---- Tab switching ---- */
-    const tabs       = document.querySelectorAll(".role-tab");
-    const infoPanels = document.querySelectorAll(".role-info-panel");
-    const cfgPanels  = document.querySelectorAll(".role-config");
-
-    function setRole(role) {
-      currentRole = role;
-      tabs.forEach(t => t.classList.toggle("active", t.dataset.role === role));
-      infoPanels.forEach(p => p.classList.toggle("active", p.dataset.role === role));
-      cfgPanels.forEach(p => p.classList.toggle("active", p.dataset.role === role));
-      // Wired Detector does not transmit over LoRa — hide the AES key field.
-      networkKeyPanel.style.display = (role === "wired_detector") ? "none" : "";
-          // Hide board version selector for wired_detector (only uses one firmware)
-    const boardVersionPicker = boardSelect.closest('.version-picker');
-    if (boardVersionPicker) {
-      boardVersionPicker.style.display = (role === "wired_detector") ? "none" : "";
-    }
+    /* ---- Board ---- */
+    function setBoard(board) {
+      currentRole = board === "wired" ? "wired_detector" : "node";
+      if (board !== "wired") boardVersion = board;
+      document.querySelectorAll(".role-panel").forEach(p => p.hidden = p.dataset.role !== currentRole);
+      const wired = currentRole === "wired_detector";
+      document.getElementById("versionNote").hidden = wired;
+      document.getElementById("connectNode").hidden = wired;
+      document.getElementById("connectWired").hidden = !wired;
       validateAndUpdate();
     }
-
-    tabs.forEach(tab => {
-      tab.addEventListener("click", () => setRole(tab.dataset.role));
-    });
+    document.getElementById("boards").addEventListener("change", e => setBoard(e.target.value));
 
     /* ---- LoRa node capabilities ---- */
     // The OLED/listen box is forced on while publishing or relaying (both need
@@ -775,8 +586,7 @@
 
     function fwUrl(tag, role) {
       // Wired Detector ships a single firmware; LoRa roles carry a board-version suffix.
-      const boardVer = boardSelect?.value || 'v3';
-      const roleSuffix = (role === 'wired_detector') ? '' : `_${boardVer}`;
+      const roleSuffix = (role === 'wired_detector') ? '' : `_${boardVersion}`;
       return `${pageBase}firmware/${tag}/merged_${role}${roleSuffix}.bin`;
     }
 
@@ -952,14 +762,14 @@
       if (currentRole === "wired_detector" && !hasWiredConfig) {
         keyStatus.className = "key-status default-key";
         keyStatus.querySelector("span").textContent =
-          "No configuration entered \u2014 firmware will use compile-time defaults.";
+          "No configuration entered. The firmware will use its defaults.";
         clearTimeout(updateTimer);
         updateManifests();
         return;
       }
 
       keyStatus.className = "key-status provisioned";
-      keyStatus.querySelector("span").textContent = "Preparing patched firmware\u2026";
+      keyStatus.querySelector("span").textContent = "Preparing the firmware\u2026";
 
       clearTimeout(updateTimer);
       updateTimer = setTimeout(async () => {
@@ -976,7 +786,7 @@
           if (getWiredConfig()) parts.push("MQTT" + (staticIpEnable.checked ? " + static IP" : "") + " config");
         }
         keyStatus.querySelector("span").textContent =
-          `Firmware patched with ${parts.join(" + ")} \u2014 ready to flash.`;
+          `Includes: ${parts.join(", ")}.`;
       }, 300);
     }
 
@@ -996,11 +806,10 @@
     });
 
     select.addEventListener("change", () => validateAndUpdate());
-    boardSelect.addEventListener("change", () => updateManifests());
 
-    /* ---- Initial setup: Detector preset ---- */
+    /* ---- Initial setup: Detector preset. The browser may restore an earlier choice. ---- */
     capMic.checked = true;
-    validateAndUpdate();
+    setBoard(document.querySelector("[name=board]:checked").value);
 
     fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`)
       .then(r => r.json())
