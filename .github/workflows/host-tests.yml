@@ -23,9 +23,9 @@ jobs:
           gcc $CFLAGS -Imain test/host/test_mesh.c main/mesh.c -o test_mesh
           ./test_mesh
 
-      - name: harmonic_detector.c
+      - name: harmonic_detector.c, spectrum_net.c
         run: |
-          gcc $CFLAGS -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c -lm -o test_hd
+          gcc $CFLAGS -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c main/spectrum_net.c -lm -o test_hd
           ./test_hd
 
       - name: support_log.c

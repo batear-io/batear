@@ -1,4 +1,4 @@
-/* Host unit test for main/harmonic_detector.c — run from the repo root: gcc -std=c11 -Wall -Wextra -Werror -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c -lm -o /tmp/test_hd && /tmp/test_hd */
+/* Host unit test for main/harmonic_detector.c — run from the repo root: gcc -std=c11 -Wall -Wextra -Werror -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c main/spectrum_net.c -lm -o /tmp/test_hd && /tmp/test_hd */
 #include <math.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -64,10 +64,10 @@ static int hum(HarmonicDetector *d, float power, int frames) {
     }
     return alarms;
 }
-/* A detector past its start-up learning period, which heard only noise. */
+/* A detector that has heard only noise for 15 s. */
 static HarmonicDetector ready(void) {
     HarmonicDetector d = {0};
-    for (int i = 0; i < HD_WARMUP_FRAMES; i++) { noise(0); harmonic_detector_process(&d, psd, false); }
+    for (int i = 0; i < 120; i++) { noise(0); harmonic_detector_process(&d, psd, false); }
     return d;
 }
 int main(void) {
@@ -94,21 +94,18 @@ int main(void) {
     CHECK(feed(&d, 0, 0, 0, 0, 0) == 0 && !d.alarm, "alarm clears in background noise");
 
     /* Machine hum, like the lines a Heltec V3 with an ICS-43434 picked up in a room without drones. */
-    d = (HarmonicDetector){0};
     int raised = 0;
     for (float p = 6; p < 2000; p *= 3) {
         d = (HarmonicDetector){0};
-        raised += hum(&d, p, 1200);
+        const int n = hum(&d, p, 1200);
+        printf("hum at power %.0f: %d alarms, score %.2f\n", (double)p, n, (double)d.score);
+        raised += n;
     }
-    CHECK(raised == 0, "hum present at power-on never alarms");
-    CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 1, "drone still alarms after learning hum");
-
-    d = ready();
-    hum(&d, 200, 2000);
-    CHECK(!d.alarm, "hum that starts later clears within 5 minutes");
+    CHECK(raised == 0, "machine hum never alarms");
+    CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 1, "drone still alarms after minutes of hum");
 
     d = (HarmonicDetector){0};
-    CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 0, "no alarm during the learning period");
+    CHECK(feed_recording(&d, "test/host/data/mini4pro_psd.bin") == 1, "drone present at power-on alarms");
 
     d = ready();
     int alarms = 0;

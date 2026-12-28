@@ -6,9 +6,9 @@
     python test/host/replay_dataset.py drone-audio [--on 0.5 --off -0.5]
 
 Prints, per folder, how long the alarm was active and how many alarms were
-raised. The start-up learning period is off because many clips are shorter.
+raised.
 The model was trained on these recordings, so this checks the C code
-and thresholds, not accuracy: for that see training/train_detector.py.
+and thresholds, not accuracy: for that see training/train_spectrum_net.py --hold.
 Labels are per folder and imperfect: "drone" folders contain silence,
 and some ambient/rural/20260428 clips contain an audible drone.
 """
@@ -29,16 +29,16 @@ RMS_MIN = 0.0004  # audio_task.c
 
 
 class Detector(ctypes.Structure):
-    _fields_ = [("history", ctypes.c_float * 23 * 24), ("frames", ctypes.c_int), ("next", ctypes.c_int),
-                ("score", ctypes.c_float), ("f0_hz", ctypes.c_float),
-                ("below_frames", ctypes.c_int), ("alarm", ctypes.c_bool)]
+    _fields_ = [("score", ctypes.c_float), ("f0_hz", ctypes.c_float), ("below_frames", ctypes.c_int),
+                ("alarm", ctypes.c_bool), ("net", ctypes.c_float * (3 * 800 + (5 + 9 + 25) * 48 + 16 + 4))]
 
 
-def build(tmp, on=None, off=None, warmup=False):
+def build(tmp, on=None, off=None):
     lib = Path(tmp) / "hd.so"
     flags = [f"-DHD_SCORE_{k}=({float(v)}f)" for k, v in (("ON", on), ("OFF", off)) if v is not None]
-    subprocess.check_call(["cc", "-std=c11", "-O2", "-shared", "-fPIC", *([] if warmup else ["-DHD_WARMUP_FRAMES=0"]), *flags,
-                           str(ROOT / "main/harmonic_detector.c"), "-o", str(lib), "-lm"])
+    subprocess.check_call(["cc", "-std=c11", "-O2", "-shared", "-fPIC", *flags,
+                           *(str(ROOT / f"main/{name}.c") for name in ("harmonic_detector", "spectrum_net")),
+                           "-o", str(lib), "-lm"])
     dll = ctypes.CDLL(str(lib))
     dll.harmonic_detector_process.argtypes = [ctypes.POINTER(Detector), ctypes.c_void_p, ctypes.c_bool]
     return dll

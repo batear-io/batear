@@ -28,7 +28,7 @@ To see background scores without an alarm, enable `BATEAR_AUDIO_DEBUG_LOG` and w
 
 ## Retraining
 
-`training/train_detector.py` cross-validates the classifier and, with `--write`, regenerates `main/drone_model.h`. Add recordings of sounds that cause false alarms at your site under `field-tests/ambient/` in the dataset, then retrain. See `training/README.md`.
+`training/train_spectrum_net.py` trains the network. With `--hold` it leaves out one source of recordings and tests on it; with `--write` it regenerates `main/spectrum_model.h`. Add recordings of sounds that cause false alarms at your site under `field-tests/ambient/` in the dataset, then retrain. See `training/README.md`.
 
 !!! tip
     Enable `BATEAR_AUDIO_PERF_LOG` in menuconfig for per-frame DSP timing.
