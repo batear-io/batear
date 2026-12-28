@@ -22,7 +22,7 @@ Only tones that stay within one FFT bin for three frames in a row are kept. The 
 
 ### Classifier
 
-A very small neural network (23 inputs, 96 hidden units, ~2,400 weights) turns these values into a score from −6 to +6. It is trained on [our recordings](https://huggingface.co/datasets/batear-io/drone-audio), three public drone recording sets and everyday sounds from FSD50K and ESC-50. See [Calibration](calibration.md#retraining) to retrain it.
+A very small neural network (23 inputs, 96 hidden units, ~2,400 weights) turns these values into a score from −6 to +6. It is trained on [our recordings](https://huggingface.co/datasets/batear-io/drone-audio) and [public recordings](https://github.com/batear-io/batear/tree/main/training#data-and-licences) of drones, streets and everyday sounds. See [Calibration](calibration.md#retraining) to retrain it.
 
 ### Hysteresis
 
@@ -30,7 +30,7 @@ The score is smoothed over ~1 s. The alarm is raised at +0.5 and cleared after ~
 
 ### Known Limits
 
-Steady machines (vacuum cleaners, engines, chainsaws), loud insects and some steady pure tones can still trigger an alarm. Range depends on the drone and the surroundings. In replayed recordings that the network was not trained on, a quiet DJI Flip was mostly found up to 20–30 m in a quiet place but only up to about 10 m next to a road, and a Mini 4 Pro or Mavic Pro was mostly found within 80 m and missed beyond. Models unlike those in the training data may be missed at any distance.
+Steady machines (vacuum cleaners, engines, chainsaws), loud insects and some steady pure tones can still trigger an alarm. Range depends on the drone and the surroundings. In replayed recordings that the network was not trained on, a quiet DJI Flip was mostly found up to 20–30 m in a quiet place but only up to about 10 m next to a road, and a Mini 4 Pro or Mavic Pro was mostly found within 80 m and missed beyond. It is less reliable in new places: on DJI Mavic 3 recordings from a site it had never heard, 38 % of the 10-second pieces raised the alarm at 10 m and 14 % at 20 m. Models unlike those in the training data may be missed at any distance.
 
 ### ESP-DSP Accelerated
 
