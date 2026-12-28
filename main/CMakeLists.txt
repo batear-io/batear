@@ -12,12 +12,12 @@ set(SRCS "main.cpp" "lora_provision.c" "config_console.c")
 # LoRa node: one image, capabilities (mic / rx / bridge) chosen at runtime
 if(CONFIG_BATEAR_LORA_NODE)
     list(APPEND SRCS "EspIdfHal.cpp" "node_caps.c" "lora_radio.cpp" "node_rx.cpp" "mesh.c" "power_button.c"
-                     "audio_task.c" "audio_processor.c" "harmonic_detector.c" "battery.c"
+                     "audio_task.c" "audio_processor.c" "harmonic_detector.c" "spectrum_net.c" "battery.c"
                      "oled.c" "mqtt_task.cpp")
 endif()
 
 if(CONFIG_BATEAR_ROLE_WIRED_DETECTOR)
-    list(APPEND SRCS "audio_task.c" "audio_processor.c" "harmonic_detector.c" "eth_mqtt_task.cpp" "http_api.cpp"
+    list(APPEND SRCS "audio_task.c" "audio_processor.c" "harmonic_detector.c" "spectrum_net.c" "eth_mqtt_task.cpp" "http_api.cpp"
                      "tf_recorder.c" "manual_capture.c" "ntp_time.c" "support_log.c")
 endif()
 
@@ -66,3 +66,7 @@ idf_component_register(
 if(CONFIG_BATEAR_LORA_NODE)
     target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wno-overloaded-virtual>)
 endif()
+
+# The network runs about a million multiplications per frame; the debug
+# optimisation level used for the rest would make it several times slower.
+set_source_files_properties(spectrum_net.c PROPERTIES COMPILE_OPTIONS "-O2;-ffp-contract=fast")

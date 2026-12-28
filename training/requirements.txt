@@ -1,5 +1,5 @@
+huggingface_hub
 numpy
-scikit-learn
 soundfile
 soxr
-huggingface_hub
+torch

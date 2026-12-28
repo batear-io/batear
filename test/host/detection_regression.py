@@ -6,8 +6,7 @@
 
 Downloads the recordings in detection_clips.csv from the Batear dataset and plays
 each one through main/harmonic_detector.c with the firmware's settings, after
-45 s of rural background, so start-up and background learning run as they do
-on a device.
+45 s of rural background, as on a device that has been running for a while.
 
 The limits sit just below what the current model reaches. The model was trained on some of
 these recordings, so this catches regressions and does not measure accuracy.
@@ -29,8 +28,9 @@ DATASET = "https://huggingface.co/datasets/batear-io/drone-audio/resolve/59b2342
 LEAD_IN_FRAMES = 352  # 45 s
 
 # group: (files with an alarm, % of time in alarm). Minimum for drones, maximum for background.
-DRONES = {"DJI <80 m": (12, 32), "FPV 4in": (5, 70), "FPV 5in": (10, 56), "FPV 7in": (7, 30)}
-BACKGROUND = {"fireworks": (0, 0), "rural": (0, 0), "balcony": (4, 1)}
+# Most FPV 5in recordings last only 3 to 11 s, hardly longer than the 5 s the network looks at.
+DRONES = {"DJI <80 m": (13, 60), "FPV 4in": (6, 85), "FPV 5in": (7, 28), "FPV 7in": (8, 85)}
+BACKGROUND = {"fireworks": (0, 0), "rural": (0, 0), "balcony": (1, 1)}
 
 
 def fetch(cache, path):
@@ -67,7 +67,7 @@ def main():
     clips = [c for c in clips if c["group"] != "lead-in"]
 
     with tempfile.TemporaryDirectory() as tmp:
-        build(tmp, warmup=True)
+        build(tmp)
         # Processes, not threads: the detector keeps its state in static buffers.
         with ProcessPoolExecutor() as pool:
             active = list(pool.map(run, [(f"{tmp}/hd.so", lead_in, cache / c["path"]) for c in clips]))
