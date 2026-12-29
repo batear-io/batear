@@ -24,9 +24,11 @@ The score is averaged over ~2 s. The alarm is raised at +0.5 and cleared after ~
 
 ### Known Limits
 
-Some engines, traffic and other machines can still trigger an alarm. Range depends on the drone and the surroundings. On recordings from places and drones the network was not trained on (DJI Mavic 3 at 10 and 20 m, and an FPV drone), 68 % of the 10-second pieces raised the alarm, and 3.3 % of the pieces with other sounds did. The alarm threshold was chosen with the same recordings, so expect somewhat less in practice.
+Some engines, traffic and other machines can still trigger an alarm. Range depends on the drone and the surroundings. On recordings and places the network was not trained on (DJI Mavic 3 at 10 and 20 m, and an FPV drone; other recordings of such drones are in the training data), 68 % of the 10-second pieces raised the alarm, and 3.3 % of the pieces with other sounds did. The alarm threshold was chosen with the same recordings, so expect somewhat less in practice.
 
 Drones that are heard only briefly are often missed: in the same kind of test, about half of those heard for 6 s and a fifth of those heard for 3 s raised the alarm. Models unlike those in the training data may be missed at any distance.
+
+The [Batear mini page on Hugging Face](https://huggingface.co/batear-io/batear-mini) compares the network with other public models and has a version for computers.
 
 ### ESP-DSP Accelerated
 
