@@ -46,14 +46,6 @@ Batear turns an ESP32-S3 board and a MEMS microphone into an always-on acoustic 
 - **LoRa node** (Heltec V3/V4): one firmware that works as a **detector**, a **relay** or a **gateway**, chosen when you flash it. The nodes form a small encrypted mesh, and gateways pass alerts on over MQTT.
 - **Wired detector** (LILYGO T-ETH-Lite S3): sends alerts straight over Ethernet/PoE, without LoRa or a gateway.
 
-<div align="center">
-  <a href="https://youtu.be/_OXP_MpExm8?si=sbgMLhAHPr7uCMk2">
-    <img src="https://img.youtube.com/vi/_OXP_MpExm8/0.jpg" alt="Batear bench test video" width="480">
-  </a>
-  <br>
-  <em>▶️ Watch the bench test</em>
-</div>
-
 ## 🚀 Get Started
 
 **[Open the Web Flasher](https://docs.batear.io/flasher/)** in Chrome or Edge on a desktop computer, connect a Heltec V3/V4 over USB-C and click Install. You need no toolchain.
