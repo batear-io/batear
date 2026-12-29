@@ -36,7 +36,6 @@ static const char *TAG = "audio";
 #define SAMPLE_RATE_HZ      AUDIO_PROC_SAMPLE_RATE_HZ
 #define FRAME_SAMPLES       AUDIO_PROC_FFT_SIZE
 #define RETRY_MS            100
-#define RMS_MIN             0.0004f
 
 /* f0_bin in events keeps its original 15.625 Hz unit, independent of FFT size. */
 #define EVENT_F0_BIN_HZ     15.625f
@@ -292,7 +291,7 @@ void AudioTask(void *pvParameters)
 
         frames_total++;
         if ((frames_total % 234) == 0) {
-            ESP_LOGI(TAG, "mic heartbeat (~30s): win_rms=%.5f (gate %.4f)", rms, RMS_MIN);
+            ESP_LOGI(TAG, "mic heartbeat (~30s): win_rms=%.5f", rms);
             /* Silence-recovery policy:
              *   - 1st silent heartbeat (~30 s): restart the I2S channel once
              *     in case the ESP-side DMA is stuck.
@@ -327,7 +326,7 @@ void AudioTask(void *pvParameters)
 #if CONFIG_BATEAR_AUDIO_PERF_LOG
         const int64_t t_harm_start = esp_timer_get_time();
 #endif
-        const HarmonicTransition tr = harmonic_detector_process(&s_detector, psd, rms < RMS_MIN);
+        const HarmonicTransition tr = harmonic_detector_process(&s_detector, psd);
 #if CONFIG_BATEAR_AUDIO_PERF_LOG
         const int32_t dt_harm_us = (int32_t)(esp_timer_get_time() - t_harm_start);
         static int      s_perf_n;
@@ -388,8 +387,8 @@ void AudioTask(void *pvParameters)
         static int64_t last_dbg_us = 0;
         if (now_us - last_dbg_us > 1000000LL) {
             ESP_LOGI(TAG,
-                     "dbg: rms=%.5f gate=%.4f f0=%.1f score=%.2f (on=%.1f off=%.1f) alarm=%d",
-                     rms, RMS_MIN, s_detector.f0_hz, s_detector.score,
+                     "dbg: rms=%.5f f0=%.1f score=%.2f (on=%.1f off=%.1f) alarm=%d",
+                     rms, s_detector.f0_hz, s_detector.score,
                      HD_SCORE_ON, HD_SCORE_OFF, s_detector.alarm ? 1 : 0);
             last_dbg_us = now_us;
         }

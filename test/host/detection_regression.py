@@ -22,7 +22,7 @@ import urllib.request
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
-from replay_dataset import RMS_MIN, Detector, build, spectra
+from replay_dataset import Detector, build, spectra
 
 DATASET = "https://huggingface.co/datasets/batear-io/drone-audio/resolve/59b2342c9cecd5ffd03e7ca5f19b5cad0706a8da/"
 LEAD_IN_FRAMES = 352  # 45 s
@@ -46,14 +46,14 @@ def fetch(cache, path):
 def run(job):
     lib, lead_in, path = job
     process = ctypes.CDLL(lib).harmonic_detector_process
-    process.argtypes = [ctypes.POINTER(Detector), ctypes.c_void_p, ctypes.c_bool]
+    process.argtypes = [ctypes.POINTER(Detector), ctypes.c_void_p]
     det = Detector()
-    for psd, rms in zip(*(a[:LEAD_IN_FRAMES] for a in spectra(lead_in))):
-        process(ctypes.byref(det), psd.ctypes.data, bool(rms < RMS_MIN))
+    for psd in spectra(lead_in)[:LEAD_IN_FRAMES]:
+        process(ctypes.byref(det), psd.ctypes.data)
     active = 0
-    frames = list(zip(*spectra(path)))
-    for psd, rms in frames:
-        process(ctypes.byref(det), psd.ctypes.data, bool(rms < RMS_MIN))
+    frames = spectra(path)
+    for psd in frames:
+        process(ctypes.byref(det), psd.ctypes.data)
         active += det.alarm
     return active / len(frames)
 

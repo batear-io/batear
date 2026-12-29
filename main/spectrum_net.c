@@ -128,11 +128,7 @@ bool spectrum_net_process(SpectrumNet *n, const float *psd)
         n->frames++;
     }
 
-    if (psd != NULL) {
-        whiten(psd, n->lines[t % SN_FRAMES]);
-    } else {
-        memset(n->lines[t % SN_FRAMES], 0, sizeof(n->lines[0]));
-    }
+    whiten(psd, n->lines[t % SN_FRAMES]);
     if (n->frames < NEED_LINES) {
         return false;
     }

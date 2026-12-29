@@ -46,11 +46,10 @@ typedef enum {
 
 /**
  * Process one linear-power spectrum of HD_PSD_BINS bins (absolute scale is
- * irrelevant); returns the alarm transition. Set `silent` when the frame is
- * below the RMS gate. Zero-initialise the detector. Uses static work buffers:
- * one detector, one task.
+ * irrelevant, so quiet sound counts too); returns the alarm transition.
+ * Zero-initialise the detector. Uses static work buffers: one detector, one task.
  */
-HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *psd, bool silent);
+HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *psd);
 
 /** Score mapped to 0..1 for telemetry (0.5 = undecided). */
 float harmonic_detector_confidence(const HarmonicDetector *d);

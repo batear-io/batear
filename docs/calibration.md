@@ -10,7 +10,7 @@ Record these values with and without a drone present (or play rotor audio throug
 
 ## Tuning Parameters
 
-Key parameters in `main/harmonic_detector.h` and `main/audio_task.c`:
+Key parameters in `main/harmonic_detector.h`:
 
 | Symbol | Default | File | Description |
 |:---|:---|:---|:---|
@@ -18,7 +18,6 @@ Key parameters in `main/harmonic_detector.h` and `main/audio_task.c`:
 | `HD_SCORE_ON` | `0.5` | `harmonic_detector.h` | Score that triggers the alarm. Raise it for fewer false alarms and shorter range |
 | `HD_SCORE_OFF` | `-0.5` | `harmonic_detector.h` | Score below which the alarm clears. Keep it above your site's background score or the alarm will not clear |
 | `HD_CLEAR_FRAMES` | `8` | `harmonic_detector.h` | Consecutive frames below `HD_SCORE_OFF` to clear (~1 s) |
-| `RMS_MIN` | `0.0004` | `audio_task.c` | Minimum windowed RMS — quieter frames count as silence |
 
 To see background scores without an alarm, enable `BATEAR_AUDIO_DEBUG_LOG` and watch `score`.
 
