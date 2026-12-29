@@ -36,7 +36,7 @@ typedef struct {
     float score;        /* average of the recent scores */
 } SpectrumNet;
 
-/** Feed one power spectrum (1025 values), or NULL for silence. Returns true once `score` is valid. */
+/** Feed one power spectrum (1025 values). Returns true once `score` is valid. */
 bool spectrum_net_process(SpectrumNet *n, const float *psd);
 
 /** Work buffer of SN_WORK_FLOATS, free for other use between calls. */

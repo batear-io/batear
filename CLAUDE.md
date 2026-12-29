@@ -164,7 +164,7 @@ batear/
 When alarm is active, serial prints:
 `cal: f0=XXX.X Hz score=X.XX rms=X.XXXXX`
 
-Tune detection in `harmonic_detector.h` (`HD_SCORE_ON/OFF`, `HD_CLEAR_FRAMES`) and `audio_task.c` (`RMS_MIN`). `whiten()` in `spectrum_net.c`
+Tune detection in `harmonic_detector.h` (`HD_SCORE_ON/OFF`, `HD_CLEAR_FRAMES`). `whiten()` in `spectrum_net.c`
 must match `spectrum()` in `training/train_spectrum_net.py`; retrain after changing either.
 Enable `BATEAR_AUDIO_PERF_LOG` in menuconfig for per-frame DSP timing.
 

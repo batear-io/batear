@@ -75,15 +75,15 @@ static float find_f0(const float *wide)
     return f0;
 }
 
-HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *psd, bool silent)
+HarmonicTransition harmonic_detector_process(HarmonicDetector *d, const float *psd)
 {
     d->score = -SCORE_LIMIT;
-    if (spectrum_net_process(&d->net, silent ? NULL : psd)) {
+    if (spectrum_net_process(&d->net, psd)) {
         d->score = fminf(fmaxf(d->net.score, -SCORE_LIMIT), SCORE_LIMIT);
     }
 
     d->f0_hz = 0.f;
-    if (!silent && d->score > HD_SCORE_OFF) {   /* only needed around an alarm */
+    if (d->score > HD_SCORE_OFF) {   /* only needed around an alarm */
         float *db = spectrum_net_work(), *level = db + HD_PSD_BINS, *wide = level + HD_PSD_BINS;
         whiten(psd, db, level);
         spread(level, wide);    /* +-1 bin */

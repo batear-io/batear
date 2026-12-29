@@ -25,7 +25,6 @@ import soxr
 
 ROOT = Path(__file__).resolve().parents[2]
 RATE, N = 16000, 2048
-RMS_MIN = 0.0004  # audio_task.c
 
 
 class Detector(ctypes.Structure):
@@ -40,26 +39,25 @@ def build(tmp, on=None, off=None):
                            *(str(ROOT / f"main/{name}.c") for name in ("harmonic_detector", "spectrum_net")),
                            "-o", str(lib), "-lm"])
     dll = ctypes.CDLL(str(lib))
-    dll.harmonic_detector_process.argtypes = [ctypes.POINTER(Detector), ctypes.c_void_p, ctypes.c_bool]
+    dll.harmonic_detector_process.argtypes = [ctypes.POINTER(Detector), ctypes.c_void_p]
     return dll
 
 
 def spectra(path):
-    """Power spectrum and RMS of each frame, as audio_task.c computes them."""
+    """Power spectrum of each frame, as audio_task.c computes them."""
     x, sr = sf.read(path, dtype="float32", always_2d=True)
     x = x.mean(axis=1)
     if sr != RATE:
         x = soxr.resample(x, sr, RATE)
     x = x[: len(x) // N * N].reshape(-1, N) * np.hanning(N).astype("f4")
-    psd = (np.abs(np.fft.rfft(x, axis=1)) ** 2).astype("f4")
-    return psd, np.sqrt((x ** 2).mean(axis=1))
+    return (np.abs(np.fft.rfft(x, axis=1)) ** 2).astype("f4")
 
 
 def replay(dll, path):
-    psd, rms = spectra(path)
+    psd = spectra(path)
     det, active, alarms = Detector(), 0, 0
-    for p, r in zip(psd, rms):
-        alarms += dll.harmonic_detector_process(ctypes.byref(det), p.ctypes.data, bool(r < RMS_MIN)) == 1
+    for p in psd:
+        alarms += dll.harmonic_detector_process(ctypes.byref(det), p.ctypes.data) == 1
         active += det.alarm
     return len(psd), active, alarms
 

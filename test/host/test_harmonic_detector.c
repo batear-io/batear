@@ -1,6 +1,7 @@
 /* Host unit test for main/harmonic_detector.c — run from the repo root: gcc -std=c11 -Wall -Wextra -Werror -Imain test/host/test_harmonic_detector.c main/harmonic_detector.c main/spectrum_net.c -lm -o /tmp/test_hd && /tmp/test_hd */
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include "harmonic_detector.h"
@@ -36,7 +37,7 @@ static int feed(HarmonicDetector *d, float f0, int n_harm, float power, float ru
         float f = f0 * (1.f + step * (float)(i * 7 % 5));
         noise(rumble);
         for (int h = 1; h <= n_harm; h++) tone(f * (float)h, power);
-        alarms += harmonic_detector_process(d, psd, false) == HD_ALARM;
+        alarms += harmonic_detector_process(d, psd) == HD_ALARM;
     }
     return alarms;
 }
@@ -50,7 +51,7 @@ static int feed_recording(HarmonicDetector *d, const char *path) {
     int alarms = 0;
     for (int i = 0; i < 60; i++) {
         for (int k = 0; k < HD_PSD_BINS; k++) psd[k] = powf(10.f, ((float)rec[i][k] - 255.f) / 20.f);
-        alarms += harmonic_detector_process(d, psd, false) == HD_ALARM;
+        alarms += harmonic_detector_process(d, psd) == HD_ALARM;
     }
     return alarms;
 }
@@ -60,14 +61,14 @@ static int hum(HarmonicDetector *d, float power, int frames) {
     for (int i = 0; i < frames; i++) {
         noise(0);
         for (unsigned h = 0; h < sizeof lines / sizeof lines[0]; h++) tone(lines[h], power);
-        alarms += harmonic_detector_process(d, psd, false) == HD_ALARM;
+        alarms += harmonic_detector_process(d, psd) == HD_ALARM;
     }
     return alarms;
 }
 /* A detector that has heard only noise for 15 s. */
 static HarmonicDetector ready(void) {
     HarmonicDetector d = {0};
-    for (int i = 0; i < 120; i++) { noise(0); harmonic_detector_process(&d, psd, false); }
+    for (int i = 0; i < 120; i++) { noise(0); harmonic_detector_process(&d, psd); }
     return d;
 }
 int main(void) {
@@ -109,7 +110,8 @@ int main(void) {
 
     d = ready();
     int alarms = 0;
-    for (int i = 0; i < 80; i++) alarms += harmonic_detector_process(&d, psd, true) == HD_ALARM;
+    memset(psd, 0, sizeof psd);     /* a stopped microphone delivers zeros */
+    for (int i = 0; i < 80; i++) alarms += harmonic_detector_process(&d, psd) == HD_ALARM;
     CHECK(alarms == 0 && d.f0_hz == 0.f, "silence does not alarm");
 
     printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
