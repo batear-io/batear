@@ -28,7 +28,7 @@
 | | Batear mini | Batear large |
 |:---|:---|:---|
 | **Runs on** | An ESP32-S3 board with about $15 of parts. It is the detector in this firmware | A computer |
-| **Finds** | 68 % of the drone pieces | 77 % of the drone pieces |
+| **Finds** | 68 % of the drone pieces | 81 % of the drone pieces |
 | **Get it** | **[Download on Hugging Face](https://huggingface.co/batear-io/batear-mini)** (MIT) | **[Try it in your browser](https://huggingface.co/spaces/TINGENLI/batear-try)** · [Results](https://huggingface.co/batear-io/batear-large) |
 
 Both are measured at 3 % false alarms, on 10-second pieces of recordings the networks were not trained on: two kinds of drone, up to 20 m away. The pages describe the test and its limits. The weights of Batear large are not public; for working together, write to [contact@batear.io](mailto:contact@batear.io).
