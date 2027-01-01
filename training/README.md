@@ -29,6 +29,9 @@ Used only by the network in this repository:
 - FPV drones and outdoor background: [Acoustic UAV Field Recordings: UAV, FPV and Electric UAV](https://zenodo.org/records/21935566) (no author given), CC BY 4.0.
 - DJI Phantom and Mavic, and Align: [Real-World Drone Audio Dataset Collected by Fraunhofer IDMT](https://zenodo.org/records/17525811) (X. Yang, J. Bitzer), CC BY 4.0.
 - Indoor DJI drones: [CiO-Drone-Acoustic](https://zenodo.org/records/23170386) (CONCEPTIO Laboratory, G. Fagundes de Siqueira, A. Rossi Kuroswiski). Zenodo lists it as CC0; its own README says the licence is still to be confirmed.
+- DJI Mini 2 indoors: [Drone Authentication via Acoustic Fingerprint](https://researchdata.gla.ac.uk/1348/) (Y. Diao, Y. Zhang, University of Glasgow), CC BY 4.0.
+- DJI Phantom 2 and 3DR Y6 outdoors: [Small UAS Flyover Acoustics Data](https://data.nasa.gov/dataset/small-uas-flyover-acoustics-data) (NASA).
+- Toy and DJI drones, and the quiet parts of the same recordings: nine Freesound recordings by andreauomogatto, CC0: [545161](https://freesound.org/s/545161/), [545162](https://freesound.org/s/545162/), [545315](https://freesound.org/s/545315/), [545388](https://freesound.org/s/545388/), [552685](https://freesound.org/s/552685/), [553141](https://freesound.org/s/553141/), [557124](https://freesound.org/s/557124/), [614345](https://freesound.org/s/614345/), [616123](https://freesound.org/s/616123/).
 - Streets and traffic, all CC BY 4.0:
   - [MAVD-traffic](https://zenodo.org/records/4741232) (P. Zinemanas, P. Cancela, M. Rocamora)
   - [FuSA, urban sounds in Valdivia](https://zenodo.org/records/7319611) (V. Carrasco, P. Huijse, R. Viveros-Muñoz, V. Vargas et al.)
@@ -40,7 +43,7 @@ Used only by the network in this repository:
   - [ESMA-3D Immersive Soundscape Recordings](https://zenodo.org/records/3549050) (H. Lee)
 - Engines: [Sounds of Vehicle Internal Combustion Engines](https://zenodo.org/records/18777405) (D. Ciric, M. Milivojčević), CC BY 4.0.
 - Woodland: [Ingleborough Soundscapes Project](https://zenodo.org/records/6669445) (R. Pheasant), CC BY 4.0.
-- Not public: 639 clips of false alarms from a balcony detector.
+- False alarms from a balcony detector: 763 clips. 560 clips from this detector are public in [batear-io/drone-audio](https://huggingface.co/datasets/batear-io/drone-audio/tree/main/field-tests/ambient/urban/balcony); the rest are not public.
 
 The recordings are resampled to 16 kHz mono, and altered copies (pitch, added background, tones removed) are used as well.
 
