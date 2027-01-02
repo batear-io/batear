@@ -43,8 +43,11 @@ Used only by the network in this repository:
   - [ESMA-3D Immersive Soundscape Recordings](https://zenodo.org/records/3549050) (H. Lee)
 - Engines: [Sounds of Vehicle Internal Combustion Engines](https://zenodo.org/records/18777405) (D. Ciric, M. Milivojčević), CC BY 4.0.
 - Woodland: [Ingleborough Soundscapes Project](https://zenodo.org/records/6669445) (R. Pheasant), CC BY 4.0.
-- False alarms from a balcony detector: 763 clips. 560 clips from this detector are public in [batear-io/drone-audio](https://huggingface.co/datasets/batear-io/drone-audio/tree/main/field-tests/ambient/urban/balcony); the rest are not public.
+- Aeroplanes and helicopters: 338 recordings from Freesound, only those marked CC0 or CC BY. [aircraft_sounds.csv](aircraft_sounds.csv) lists each recording with its author and licence; the recording is at `https://freesound.org/s/<id>/`.
+- False alarms from a balcony detector: 797 clips. 560 clips from this detector are public in [batear-io/drone-audio](https://huggingface.co/datasets/batear-io/drone-audio/tree/main/field-tests/ambient/urban/balcony); the rest are not public.
 
 The recordings are resampled to 16 kHz mono, and altered copies (pitch, added background, tones removed) are used as well.
+
+[Batear large](https://huggingface.co/batear-io/batear-large) served as a teacher: the network was trained further from v3.7.0 to follow its judgement, and the weights were then averaged with those of v3.7.0 (3 to 1).
 
 No audio is included in this repository or the firmware.
