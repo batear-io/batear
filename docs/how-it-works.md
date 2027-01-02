@@ -26,9 +26,9 @@ The score is averaged over ~2 s. The alarm is raised at +0.5 and cleared after ~
 
 Some engines, traffic and other machines can still trigger an alarm. Range depends on the drone and the surroundings. On recordings and places the network was not trained on (DJI Mavic 3 at 10 and 20 m, and an FPV drone; other recordings of such drones are in the training data), 75 % of the 10-second pieces raised the alarm, and 2.8 % of the pieces with other sounds did. The alarm threshold was chosen with the same recordings, so expect somewhat less in practice.
 
-Aeroplanes and helicopters often cause false alarms. In tests of v3.7.0, the alarm was raised on about 20 % of the 10-second pieces with jets near [an airport](https://zenodo.org/records/8371595), 16 % with turboprops, 7 % with small piston aeroplanes, and 27 % of the pieces from 139 helicopter recordings. Expect this near an airport or a flight path.
+Aeroplanes and helicopters can still cause false alarms. In tests of v3.8.0, on recordings the network was not trained on, the alarm was raised on about 17 % of the 10-second pieces with jets near [an airport](https://zenodo.org/records/8371595), 14 % with turboprops and 8 % with small piston aeroplanes, and on 6 % of other aeroplane and 21 % of helicopter pieces from 47 Freesound recordings. Expect this near an airport or a flight path.
 
-Drones that are heard only briefly are often missed: in the same kind of test, about half of those heard for 6 s and a quarter of those heard for 3 s raised the alarm. Models unlike those in the training data may be missed at any distance.
+Drones that are heard only briefly are often missed: in the same kind of test, about half of those heard for 6 s and a third of those heard for 3 s raised the alarm. Models unlike those in the training data may be missed at any distance.
 
 The [Batear mini page on Hugging Face](https://huggingface.co/batear-io/batear-mini) compares the network with other public models and has a version for computers.
 
